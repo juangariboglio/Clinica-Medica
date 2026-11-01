@@ -89,7 +89,7 @@ jobs:
         run: npm run dist
 
       - name: Subir el ZIP como artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ClinicaMedicaVollmed-win-x64
           path: desktop/release/*.zip
