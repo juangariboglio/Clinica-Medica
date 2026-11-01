@@ -30,7 +30,14 @@ Memoria del proyecto entre sesiones. Máximo ~50 líneas: resume o elimina lo qu
   build, `npm run dist`, artifact + Release (`softprops/action-gh-release`). Backend
   tests NO en CI (necesitan MySQL real). `scripts/prepare.js` ya era idempotente y CI-
   apto; eliminado `server.js` y script `f0`; README con sección «Publicar una release».
-  Sin firma: SmartScreen avisa al descargar el ZIP. Sin commitear aún (decide usuario).
+  Sin firma: SmartScreen avisa al descargar el ZIP. Conmutado y tag v0.1.0 publicado.
+- **Iteraciones del 1er run de CI** (2026-11-01): (1) `npm ci` del frontend ANTES de los
+  tests; (2) Node **22** (jsdom/undici usa zstd, no existe en Node 20); (3) tests con
+  **globs** `node --test "test/**/*.test.mjs" ...` (Node 22 no descubre ficheros dentro
+  de directorios como argumento; Node 26 sí). (4) `prepare.js` crea `vendor/` (gitignored,
+  no existe en CI). Al fallar `prepare.js`, el workflow publica la cola del log como
+  anotaciones `::error::` (legibles por la API sin token). Reproducir CI en local:
+  clonar limpio + Node 22 portable, no confiar en el `node` del sistema.
 
 ## Estado del proyecto
 - Repo `github.com/juangariboglio/Clinica-Medica`, rama `main`. Backend Spring Boot 4.1.2 +

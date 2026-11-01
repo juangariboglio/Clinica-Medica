@@ -27,7 +27,7 @@ nunca los del sistema.
 
 ## Requisitos para compilar (solo en la máquina que genera el ZIP)
 
-- **Node.js 20+** y npm.
+- **Node.js 22+** y npm (los tests del frontend usan jsdom/undici, que requieren >= 22).
 - **JDK 17** (se usa `jlink`; basta con que esté en el `PATH` o en `JAVA_HOME`).
 - Conexión a Internet la primera vez (para descargar MariaDB si no está ya en `vendor/`).
 - El **jar** y el **dist** ya compilados (ver más abajo).
