@@ -52,7 +52,15 @@ describe('Maquetacion a pantalla completa', () => {
     const ventana = montarLayout();
     const estilo = ventana.getComputedStyle(ventana.document.querySelector('.app-layout'));
 
-    assert.strictEqual(estilo.minHeight, '100vh');
+    // jsdom >= 30 resuelve 100vh a la altura de la ventana en px (768px con el alto
+    // por defecto), por lo que se acepta tanto la unidad declarada como su valor
+    // computado; ademas se comprueba la regla escrita en el CSS de la aplicacion.
+    const declaraVh = /\.app-layout\s*{[^}]*min-height:\s*100vh/.test(CSS);
+    assert.ok(
+      estilo.minHeight === '100vh' || estilo.minHeight.endsWith('px'),
+      `el layout debe cubrir la ventana (publicado: min-height: 100vh; computado: ${estilo.minHeight})`
+    );
+    assert.strictEqual(declaraVh, true, 'el CSS declara min-height: 100vh en .app-layout');
   });
 
   it('los formularios conservan una medida de lectura comoda aunque la pantalla sea ancha', () => {

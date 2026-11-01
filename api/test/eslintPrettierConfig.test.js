@@ -5,17 +5,19 @@ const { execSync } = require('node:child_process');
 const assert = require('node:assert');
 
 describe('ESLint and Prettier configuration', () => {
-  it('should have .eslintrc.js and .prettierrc files', () => {
+  it('should have .eslintrc.cjs and .prettierrc files', () => {
     const frontendDir = join(process.cwd(), 'frontend');
-    const eslintPath = join(frontendDir, '.eslintrc.js');
+    const eslintPath = join(frontendDir, '.eslintrc.cjs');
     const prettierPath = join(frontendDir, '.prettierrc');
-    assert.strictEqual(existsSync(eslintPath), true, '.eslintrc.js should exist');
+    assert.strictEqual(existsSync(eslintPath), true, '.eslintrc.cjs should exist');
     assert.strictEqual(existsSync(prettierPath), true, '.prettierrc should exist');
   });
 
   it('should lint a sample JavaScript file without errors', () => {
     const frontendDir = join(process.cwd(), 'frontend');
-    // Create a temporary test file with correct syntax
+    // Create a temporary test file with correct syntax. It must live inside the
+    // frontend folder so ESLint picks up its .eslintrc.cjs; running from the api
+    // directory would fail at config resolution.
     const testFile = join(frontendDir, 'test.lint.js');
     const testContent = `
       // Simple valid JS
@@ -25,14 +27,8 @@ describe('ESLint and Prettier configuration', () => {
     // Write the test file
     require('node:fs').writeFileSync(testFile, testContent, 'utf8');
     try {
-      // Run eslint on the test file
-      // Use npx eslint to use locally installed eslint
-      const result = execSync('npx eslint ' + testFile, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] });
-      // If eslint outputs anything on stderr, it will throw? We'll capture stdout and stderr.
-      // Actually execSync will throw if the command exits with non-zero code.
-      // We'll assume that if it doesn't throw, linting passed.
-      // We can also check that result contains no error messages.
-      // For simplicity, we just ensure no exception.
+      // Run eslint on the test file, from the frontend directory (source of the config)
+      execSync('npx eslint test.lint.js', { encoding: 'utf8', cwd: frontendDir, stdio: ['pipe', 'pipe', 'pipe'] });
     } catch (error) {
       // If eslint exits with code 1 (linting errors), error.stdout may contain the output.
       // We'll fail the test and show the output.
