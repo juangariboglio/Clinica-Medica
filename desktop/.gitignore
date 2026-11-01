@@ -1,0 +1,12 @@
+node_modules/
+vendor/
+.f0-data/
+.dev-data/
+data/
+dist/
+
+# Recursos generados por scripts/prepare.js (F3). El icono SI se versiona.
+build/api.jar
+build/frontend/
+build/jre/
+release/

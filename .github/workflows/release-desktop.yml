@@ -1,0 +1,93 @@
+# Release de la aplicacion de escritorio portable (Windows x64).
+#
+# Se dispara manualmente (workflow_dispatch) o al publicar un tag vX.Y.Z.
+# Genera el ZIP portable (Electron + JRE recortada + MariaDB 11.4.13) y lo
+# adjunta a la Release de GitHub.
+#
+# NOTA: los tests del backend NO se ejecutan aqui porque necesitan un MySQL
+# real (no hay perfil H2 en el proyecto); se ejecutan en local antes de
+# cortar la version. Los del frontend si corren en CI.
+
+name: release-desktop
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+          cache-dependency-path: |
+            api/frontend/package-lock.json
+            desktop/package-lock.json
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Compilar la API
+        working-directory: api
+        run: .\mvnw.cmd -B -DskipTests package
+
+      # Los tests del backend necesitan MySQL real en 3307; no corren en CI
+      # (ver comentario de cabecera del workflow).
+      - name: Tests del frontend
+        working-directory: api
+        run: node --test test frontend/test/componentes
+
+      - name: Instalar dependencias del frontend
+        working-directory: api/frontend
+        run: npm ci
+
+      - name: Compilar el frontend
+        working-directory: api/frontend
+        run: npx vite build
+
+      - name: Instalar dependencias del desktop
+        working-directory: desktop
+        run: npm ci
+
+      - name: Preparar recursos (MariaDB + JRE recortada)
+        working-directory: desktop
+        run: node scripts/prepare.js
+
+      - name: Empaquetar ZIP portable
+        working-directory: desktop
+        run: npm run dist
+
+      - name: Subir el ZIP como artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ClinicaMedicaVollmed-win-x64
+          path: desktop/release/*.zip
+          retention-days: 14
+
+      - name: Publicar en la Release (solo tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: desktop/release/*.zip
+          generate_release_notes: true

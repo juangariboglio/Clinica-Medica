@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'unsafe-inline'">
+  <title>Clínica Médica Vollmed</title>
+  <style>
+    :root {
+      --verde: #1f6f5c;
+      --verde-claro: #43a385;
+      --fondo: #f4f8f6;
+      --texto: #24332e;
+      --suave: #6b7f78;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      display: grid;
+      place-items: center;
+      background: var(--fondo);
+      color: var(--texto);
+      font-family: "Segoe UI", system-ui, sans-serif;
+      -webkit-app-region: drag;
+      user-select: none;
+    }
+    .tarjeta {
+      width: 100%;
+      padding: 42px 38px 34px;
+      text-align: center;
+    }
+    .marca {
+      width: 76px;
+      height: 76px;
+      margin: 0 auto 22px;
+      border-radius: 22px;
+      display: grid;
+      place-items: center;
+      background: var(--verde);
+      color: #fff;
+      font-size: 38px;
+      box-shadow: 0 14px 30px rgba(31, 111, 92, .24);
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: .2px;
+    }
+    p {
+      margin: 0;
+      color: var(--suave);
+      font-size: 14px;
+    }
+    .latido {
+      width: 190px;
+      height: 2px;
+      margin: 30px auto 18px;
+      background: #dce9e4;
+      border-radius: 2px;
+      overflow: hidden;
+      position: relative;
+    }
+    .latido::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      width: 45%;
+      border-radius: 2px;
+      background: linear-gradient(90deg, transparent, var(--verde-claro), transparent);
+      animation: avanzar 1.5s ease-in-out infinite;
+    }
+    #estado {
+      min-height: 20px;
+      font-size: 13px;
+    }
+    @keyframes avanzar {
+      0% { transform: translateX(-110%); }
+      100% { transform: translateX(330%); }
+    }
+  </style>
+</head>
+<body>
+  <main class="tarjeta">
+    <div class="marca" aria-hidden="true">✚</div>
+    <h1>Clínica Médica Vollmed</h1>
+    <p>Preparando la aplicación</p>
+    <div class="latido" aria-hidden="true"></div>
+    <p id="estado">Iniciando los servicios locales…</p>
+  </main>
+</body>
+</html>
