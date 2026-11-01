@@ -75,7 +75,14 @@ jobs:
 
       - name: Preparar recursos (MariaDB + JRE recortada)
         working-directory: desktop
-        run: node scripts/prepare.js
+        shell: pwsh
+        run: |
+          node scripts/prepare.js 2>&1 | Tee-Object prepare.log
+          if ($LASTEXITCODE -ne 0) {
+            # Publica la cola del log como anotaciones (visibles desde la API sin token)
+            Get-Content prepare.log -Tail 25 | ForEach-Object { "::error::$_" }
+            exit 1
+          }
 
       - name: Empaquetar ZIP portable
         working-directory: desktop
