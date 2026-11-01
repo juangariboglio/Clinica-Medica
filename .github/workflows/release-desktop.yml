@@ -52,15 +52,15 @@ jobs:
         working-directory: api
         run: .\mvnw.cmd -B -DskipTests package
 
+      - name: Instalar dependencias del frontend
+        working-directory: api/frontend
+        run: npm ci
+
       # Los tests del backend necesitan MySQL real en 3307; no corren en CI
       # (ver comentario de cabecera del workflow).
       - name: Tests del frontend
         working-directory: api
         run: node --test test frontend/test/componentes
-
-      - name: Instalar dependencias del frontend
-        working-directory: api/frontend
-        run: npm ci
 
       - name: Compilar el frontend
         working-directory: api/frontend
