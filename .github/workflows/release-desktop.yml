@@ -57,10 +57,13 @@ jobs:
         run: npm ci
 
       # Los tests del backend necesitan MySQL real en 3307; no corren en CI
-      # (ver comentario de cabecera del workflow).
+      # (ver comentario de cabecera del workflow). Se usan globs porque Node 22
+      # no descubre automaticamente los ficheros dentro de directorios pasados
+      # como argumento (Node 26 si; los globos funcionan en ambas versiones).
       - name: Tests del frontend
         working-directory: api
-        run: node --test test frontend/test/componentes
+        shell: pwsh
+        run: node --test "test/**/*.test.mjs" "test/**/*.test.js" "frontend/test/componentes/**/*.test.mjs"
 
       - name: Compilar el frontend
         working-directory: api/frontend
