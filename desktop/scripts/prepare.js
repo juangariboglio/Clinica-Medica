@@ -191,6 +191,9 @@ async function ensureMariaDb() {
     return;
   }
 
+  // En una instalacion limpia (CI) vendor/ no existe porque esta gitignored.
+  fs.mkdirSync(vendorDir, { recursive: true });
+
   if (!fs.existsSync(mariadbZip)) {
     log(`Descargando MariaDB ${MARIADB_VERSION}...\n  ${MARIADB_URL}`);
     await download(MARIADB_URL, mariadbZip);
