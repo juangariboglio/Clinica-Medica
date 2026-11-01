@@ -38,6 +38,11 @@ Memoria del proyecto entre sesiones. Máximo ~50 líneas: resume o elimina lo qu
   no existe en CI). Al fallar `prepare.js`, el workflow publica la cola del log como
   anotaciones `::error::` (legibles por la API sin token). Reproducir CI en local:
   clonar limpio + Node 22 portable, no confiar en el `node` del sistema.
+- **F4/F5 CERRADOS (2026-11-01)**: run verde → release `v0.1.0` publicada con ZIP
+  319,7 MB; QA del ZIP de CI (no el local) en carpeta limpia: 1er arranque 14,3 s,
+  login `recepcion.e2e` 200, pacientes 200, cierre limpio 0 procesos. Temp borrado.
+  Pendiente menor: favicon/ico multi-tamaño (16/32/48/256), valorar compresión menos
+  agresiva… y recordar que SmartScreen avisará al descargar la release.
 
 ## Estado del proyecto
 - Repo `github.com/juangariboglio/Clinica-Medica`, rama `main`. Backend Spring Boot 4.1.2 +
