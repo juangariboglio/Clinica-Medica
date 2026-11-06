@@ -1,0 +1,22 @@
+{
+  "name": "clinica-medica-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Aplicacion de escritorio de Clinica Medica Vollmed con MariaDB y API locales.",
+  "author": "Clínica Médica Vollmed",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "start:debug": "electron . --enable-logging",
+    "prepare:assets": "node scripts/prepare.js",
+    "dist": "npm run prepare:assets && electron-builder --win zip"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "http-proxy-middleware": "^3.0.5"
+  },
+  "devDependencies": {
+    "electron": "^45.2.0",
+    "electron-builder": "^26.18.0"
+  }
+}

@@ -1,0 +1,55 @@
+# F3 - Configuracion de empaquetado del ZIP portable de Clínica Médica Vollmed.
+#
+# Se usa un archivo electron-builder.yml (en lugar de la seccion "build" de package.json)
+# para mantener package.json centrado en scripts y dependencias y evitar mezclar JSON con
+# YAML. electron-builder lee este archivo automaticamente.
+#
+# Contenido final del ZIP (sin instalador):
+#   Clinica Medica Vollmed.exe
+#   resources/api/api.jar          (extraResources)
+#   resources/frontend/dist        (extraResources)
+#   resources/vendor/mariadb       (extraResources)
+#   resources/jre                  (extraResources)
+#   resources/app.asar             (main.js, splash.html, lib/**, package.json + deps)
+#   data/                          (lo crea la app junto al .exe al primer arranque)
+
+appId: med.vollmed.clinica
+productName: Clínica Médica Vollmed
+copyright: Clínica Médica Vollmed
+
+directories:
+  output: release
+  buildResources: build
+
+# Solo el codigo propio del proceso principal; las dependencias de produccion
+# (express, http-proxy-middleware) las anade electron-builder automaticamente.
+files:
+  - main.js
+  - splash.html
+  - lib/**
+  - package.json
+  - "!**/*.map"
+
+# Recursos fuera del asar (binarios que se ejecutan como procesos hijos).
+extraResources:
+  - from: build/api.jar
+    to: api/api.jar
+  - from: build/frontend/dist
+    to: frontend/dist
+  - from: vendor/mariadb
+    to: vendor/mariadb
+  - from: build/jre
+    to: jre
+
+asar: true
+compression: maximum
+# No hay modulos nativos: no hace falta recompilar nada.
+npmRebuild: false
+
+win:
+  icon: build/icon.ico
+  target:
+    - target: zip
+      arch:
+        - x64
+  artifactName: ClinicaMedicaVollmed-${version}-win-x64.${ext}

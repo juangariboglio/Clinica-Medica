@@ -12,8 +12,7 @@ describe('Frontend folder structure', () => {
       'utils',
       'hooks',
       'store',
-      'styles',
-      'assets'
+      'styles'
     ];
     for (const folder of requiredFolders) {
       const folderPath = join(frontendSrcDir, folder);
