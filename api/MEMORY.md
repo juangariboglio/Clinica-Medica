@@ -99,6 +99,25 @@ Memoria del proyecto entre sesiones. Máximo ~50 líneas: resume o elimina lo qu
   Pendientes menores: CodeQL (preexistente), ICO multi-imagen, compresión del ZIP,
   1 vulnerabilidad moderada de Dependabot, riesgos futuros del QA de spec (eviction
   de claves de seguridad, switchover Redis↔memoria).
+- **Deuda conocida para una futura spec 003 (hardenización de la caché)** — auditada
+  2026-11-17 post-release; NINGUNA rompe v0.1.1 (todas requieren caída de Redis en
+  una microventana o escenario multiusuario que la app portable no presenta):
+  1. `SeguridadCacheService.estaBloqueado()`: el gateway confunde "clave ausente" con
+     "fallo de conexión" (ambos = null). En la PRIMERA petición tras morir Redis el
+     flag de degradado aún no está marcado -> un bloqueo activo se evalúa como
+     "no bloqueado" una vez, sin consultar memoria. Raíz común: gateway traga
+     excepciones sin distinguir ausencia de fallo (obtener/guardarSiAusente).
+  2. `registrarIntentoFallido()`: fallo parcial a mitad de operación (caída entre el
+     INCR del contador y el SET del bloqueo) -> el bloqueo no queda registrado y el
+     contador se borra igualmente; la IP con 10 fallos sale sin bloqueo ni contador.
+  3. `RedisCacheGateway.incrementar()`: INCR + EXPIRE en dos operaciones, no
+     atómico; una caída entre ambas deja el contador SIN TTL (huérfano hasta que
+     Redis se reinicia). Usar una operación atómica o SET NX GET estilo contador.
+  4. `invalidarPrefijo()` usa `KEYS` (O(N), bloquea Redis al escanear). Inofensivo
+     con ~4 claves; escanear con SCAN o mantener el índice si el catálogo crece.
+  5. `registrarInicioSesionExitoso()` borra también `login:block:<ip>`: un login
+     exitoso desde una IP bloqueada (dos usuarios tras un NAT) limpia el bloqueo de
+     toda la IP. Inofensivo con una recepcionista local; revisar si hay multiusuario.
 
 ## Correr la suite completa de backend (los 3 tests @SpringBootTest)
 - Necesitan MySQL/MariaDB real con migraciones: definir `VOLLMED_DB_PASSWORD` (y si
