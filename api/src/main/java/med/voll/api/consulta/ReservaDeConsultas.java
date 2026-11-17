@@ -1,27 +1,49 @@
 package med.voll.api.consulta;
 
 import med.voll.api.consulta.validaciones.ValidadorDeConsultas;
+import med.voll.api.infra.cache.CacheGateway;
+import med.voll.api.infra.cache.ClavesCache;
 import med.voll.api.infra.errores.ValidacionException;
 import med.voll.api.medico.Medico;
 import med.voll.api.medico.MedicoRepository;
 import med.voll.api.paciente.PacienteRepository;
-import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 
-@Service//ANOTACION IMPORTANTE
+// REGLAS DE NEGOCIO DE LAS CONSULTAS.
+// DESDE LA SPEC 002 (T3, decision B1) TAMBIEN GESTIONA LA CACHE DE
+// DISPONIBILIDAD (RF-1/RF-2): la lectura "elegir medico libre para una fecha"
+// se sirve desde la cache con la clave disponibilidad:<ESPECIALIDAD>:<fecha
+// local AAAA-MM-DD>; al crear o cancelar una consulta se invalida el prefijo
+// "disponibilidad" antes de responder.
+@Service
 public class ReservaDeConsultas {
-    @Autowired
-    private MedicoRepository medicoRepository;
-    @Autowired
-    private PacienteRepository pacienteRepository;
-    @Autowired
-    private ConsultaRepository consultaRepository;
+    private static final String PREFIJO_DISPONIBILIDAD = "disponibilidad";
+
+    private final MedicoRepository medicoRepository;
+    private final PacienteRepository pacienteRepository;
+    private final ConsultaRepository consultaRepository;
     //LISTA CON TODAS LAS VALIDACIONES YA GUARDADAS AUTOMATICAMENTE
-    @Autowired
-    private List<ValidadorDeConsultas> validadores;
+    private final List<ValidadorDeConsultas> validadores;
+    private final CacheGateway cache;
+
+    @Value("${app.cache.ttl-segundos:600}")
+    private long ttlSegundos = 600;
+
+    // Inyeccion por constructor para que el service sea testeable sin Spring
+    public ReservaDeConsultas(MedicoRepository medicoRepository, PacienteRepository pacienteRepository,
+                              ConsultaRepository consultaRepository, List<ValidadorDeConsultas> validadores,
+                              CacheGateway cache) {
+        this.medicoRepository = medicoRepository;
+        this.pacienteRepository = pacienteRepository;
+        this.consultaRepository = consultaRepository;
+        this.validadores = validadores;
+        this.cache = cache;
+    }
+
     //ACA SE EJECUTAN LAS REGLAS DE NEGOCIO
     public DTODetalleConsulta reservar(DTOConsultaReserva datos){
         //EL ERROR ValidacionException SE CREO
@@ -43,10 +65,13 @@ public class ReservaDeConsultas {
         var paciente=pacienteRepository.findById(datos.idPaciente()).get();//BUSCAMOS EL ID DEL PACIENTE DE ESTA FORMA
         var consulta=new Consulta(null,medico,paciente,datos.fecha(),null);
         consultaRepository.save(consulta);
+        //la agenda cambio: ninguna copia de disponibilidad sigue vigente (RF-2)
+        cache.invalidarPrefijo(PREFIJO_DISPONIBILIDAD);
         return new DTODetalleConsulta(consulta);
     }
 
-    private Medico elegirMedico(DTOConsultaReserva datos) {
+    // package-private para poder testear el camino de la cache sin reservar
+    Medico elegirMedico(DTOConsultaReserva datos) {
         if(datos.idMedico()!=null){
             return medicoRepository.getReferenceById(datos.idMedico());
         }
@@ -54,8 +79,27 @@ public class ReservaDeConsultas {
         {
             throw new ValidacionException("Es necesario elegir una especialidad cuando no se elige un medico");
         }
-        return medicoRepository.elegirMedicoAleatorioDisponibleEnLaFecha(datos.especialidad(),datos.fecha(), PageRequest.of(0, 1)).getContent().stream().findFirst().orElse(null);
+        // DISPONIBILIDAD CON CACHE (RF-1): la fecha local AAAA-MM-DD sale del
+        // LocalDateTime elegido por el usuario (sin pasar por UTC)
+        var clave = ClavesCache.disponibilidad(datos.especialidad().name(),
+                datos.fecha().toLocalDate().toString());
+        var idEnCache = cache.obtener(clave);
+        if (idEnCache != null) {
+            try {
+                return medicoRepository.getReferenceById(Long.valueOf(idEnCache));
+            } catch (NumberFormatException e) {
+                // copia corrupta: se descarta y se corre la query
+            }
+        }
+        var elegido = medicoRepository.elegirMedicoAleatorioDisponibleEnLaFecha(
+                        datos.especialidad(), datos.fecha(), PageRequest.of(0, 1))
+                .getContent().stream().findFirst().orElse(null);
+        if (elegido != null) {
+            cache.guardar(clave, String.valueOf(elegido.getId()), ttlSegundos);
+        }
+        return elegido;
     }
+
     public void cancelar(DTOCancelamientoConsulta datos) {
         if (!consultaRepository.existsById(datos.idConsulta())) {
             throw new ValidacionException("Id de la consulta informado no existe!");
@@ -63,5 +107,7 @@ public class ReservaDeConsultas {
         validadores.forEach(v-> v.validar(datos));
         var consulta = consultaRepository.getReferenceById(datos.idConsulta());
         consulta.cancelar(datos.motivo());
+        //el horario queda libre: ninguna copia de disponibilidad sigue vigente (RF-2)
+        cache.invalidarPrefijo(PREFIJO_DISPONIBILIDAD);
     }
 }

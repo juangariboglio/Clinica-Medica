@@ -5,7 +5,8 @@
 //   - build/api.jar          copia del jar de Spring Boot (api/target)
 //   - build/frontend/dist    copia del frontend compilado (api/frontend/dist)
 //   - build/jre/             JRE 17 recortada con jlink (solo los modulos necesarios)
-// Y deja vendor/mariadb con MariaDB 11.4.13 portable (descarga + SHA-256 + extraccion).
+// Y deja vendor/redis con Redis 8.10.3 portable (descarga del tag inmutable
+// zkteco-home/redis-windows + SHA-256 propios, verificados en cada descarga).
 //
 // Uso:
 //   node scripts/prepare.js            (reutiliza lo que ya exista)
@@ -44,6 +45,31 @@ const MARIADB_URL =
 const MARIADB_SHA256 =
   'd62986d433eeebfde218560b276103831604a61e929e87f1a17f5aebd80257e2';
 
+// Redis portable (spec 002): binarios comunitarios del tag INMUTABLE 8.10.3
+// del repositorio zkteco-home/redis-windows (serie 8, compilacion nativa VS,
+// sin servicio de Windows). El proyecto no publica hashes: los SHA-256 son
+// propios, calculados al integrar la version y verificados en cada
+// preparacion (si el tag cambiara el contenido, fallaria la descarga).
+// Licencia de Redis: BSD (ver README de desktop).
+const REDIS_VERSION = '8.10.3';
+const REDIS_BASE_URL =
+  `https://raw.githubusercontent.com/zkteco-home/redis-windows/${REDIS_VERSION}`;
+const redisDir = path.join(vendorDir, 'redis');
+const REDIS_FILES = [
+  {
+    name: 'redis-server.exe',
+    sha256: '739130c01f04842faf917bbbe1f58696e6d9d89c732855df8cd99f943f4836c3',
+  },
+  {
+    name: 'redis-cli.exe',
+    sha256: '84f657778fe7575a17d33c4413ba7dc9a84eaa670b6b36ce4cc31b8570c81635',
+  },
+  {
+    name: 'redis.conf',
+    sha256: '74d916aabf65d431da4a17d40b54ffe1f51cb1150082f7512e08acf57ef5cb14',
+  },
+];
+
 // Modulos que necesita Spring Boot (web, JPA/Hibernate, Flyway, driver MariaDB, JWT,
 // logging, WebSocket). Se probo el jar con esta lista antes de empaquetar; si algun dia
 // falta algo, anade el modulo y documenta el porque. No se usa ALL-MODULE-PATH: la JRE
@@ -72,6 +98,8 @@ const JLINK_MODULES = [
   'jdk.httpserver',
   'jdk.jfr',
   'jdk.management',
+  // Requerido por Lettuce (caché Redis, spec 002): ExtendedSocketOptions.
+  'jdk.net',
   'jdk.unsupported',
   'jdk.zipfs',
 ];
@@ -215,7 +243,34 @@ async function ensureMariaDb() {
   log(`MariaDB lista (${mb(dirSize(mariadbDir))}).`);
 }
 
-// --- 3. JRE recortada con jlink ---------------------------------------------------
+// --- 3. Redis portable (descarga del tag inmutable + SHA-256) ---------------------
+
+async function ensureRedis() {
+  const allPresent = REDIS_FILES.every((file) =>
+    fs.existsSync(path.join(redisDir, file.name))
+  );
+  if (allPresent) {
+    log(`Redis ${REDIS_VERSION} ya presente en vendor/redis.`);
+    return;
+  }
+
+  fs.mkdirSync(redisDir, { recursive: true });
+
+  for (const file of REDIS_FILES) {
+    const destination = path.join(redisDir, file.name);
+    if (fs.existsSync(destination)) {
+      log(`${file.name} ya presente.`);
+      continue;
+    }
+    const url = `${REDIS_BASE_URL}/${file.name}`;
+    log(`Descargando ${file.name} (tag ${REDIS_VERSION})...\n  ${url}`);
+    await download(url, destination);
+    verifySha256(destination, file.sha256);
+  }
+  log(`Redis listo (${mb(dirSize(redisDir))}).`);
+}
+
+// --- 4. JRE recortada con jlink ---------------------------------------------------
 
 function findJlink() {
   const exe = isWindows ? 'jlink.exe' : 'jlink';
@@ -269,10 +324,17 @@ function createJre() {
   if (!fs.existsSync(javaExe)) {
     fail('jlink termino sin error pero no genero build/jre/bin/java.exe.');
   }
+  // Guarda (spec 002): el binario release de la JRE lista los modulos; si falta
+  // jdk.net, Lettuce (caché Redis) falla en el ZIP con ClassNotFoundException.
+  const releaseFile = path.join(jreDir, 'release');
+  if (fs.existsSync(releaseFile) &&
+      !fs.readFileSync(releaseFile, 'utf8').includes('jdk.net')) {
+    fail('La JRE no incluye el modulo jdk.net (necesario para la cache Redis).');
+  }
   log(`JRE creada (${mb(dirSize(jreDir))}).`);
 }
 
-// --- 4. Copia de los artefactos a build/ -----------------------------------------
+// --- 5. Copia de los artefactos a build/ -----------------------------------------
 
 function stageArtifacts() {
   fs.mkdirSync(buildDir, { recursive: true });
@@ -286,7 +348,7 @@ function stageArtifacts() {
   fs.cpSync(sourceDist, stagedDist, { recursive: true });
 }
 
-// --- 5. Prueba del jar con la JRE creada -----------------------------------------
+// --- 6. Prueba del jar con la JRE creada -----------------------------------------
 
 function smokeTest() {
   const javaExe = path.join(jreDir, 'bin', isWindows ? 'java.exe' : 'java');
@@ -341,7 +403,92 @@ function smokeTest() {
   log('Correcto: el jar carga todos los modulos y solo falla al conectar con la BD.');
 }
 
-// --- 6. Resumen ------------------------------------------------------------------
+// --- 7. Prueba del binario de Redis con los argumentos reales de la app ----------
+
+// La shell (lib/cache.js) arranca Redis con argsRedis(): si el binario no
+// respondiera a estos argumentos, mejor descubrirlo aqui que en el ZIP.
+function smokeTestRedis() {
+  const server = path.join(redisDir, 'redis-server.exe');
+  const cli = path.join(redisDir, 'redis-cli.exe');
+  if (!fs.existsSync(server)) {
+    fail('No se encontro vendor/redis/redis-server.exe tras la preparacion.');
+  }
+
+  const net = require('net');
+  const { spawn } = require('child_process');
+  const port = 16379; // fijo y raro: solo para esta prueba
+  const redisData = path.join(redisDir, 'smoke-test');
+  fs.mkdirSync(redisData, { recursive: true });
+
+  log('Probando redis-server.exe con los argumentos de la app...');
+  const args = [
+    '--port', String(port),
+    '--bind', '127.0.0.1',
+    '--protected-mode', 'yes',
+    '--requirepass', 'prueba-prepare',
+    '--dir', redisData,
+    '--save', '',
+    '--appendonly', 'no',
+    '--maxmemory', '128mb',
+    '--maxmemory-policy', 'allkeys-lru',
+    '--databases', '16',
+  ];
+  const child = spawn(server, args, { stdio: 'ignore', windowsHide: true });
+
+  const shutdownAndCheck = () => {
+    return new Promise((resolve) => {
+      const done = () => resolve(child.exitCode !== null);
+      const cliStop = spawn(cli, [
+        '-h', '127.0.0.1', '-p', String(port), '-a', 'prueba-prepare',
+        'shutdown', 'nosave',
+      ], { stdio: 'ignore', windowsHide: true });
+      cliStop.on('error', () => resolve(false));
+      cliStop.on('close', () => {
+        const timer = setTimeout(() => {
+          child.kill();
+          resolve(true);
+        }, 5000);
+        child.once('exit', () => {
+          clearTimeout(timer);
+          done();
+        });
+      });
+    });
+  };
+
+  return new Promise((resolve, reject) => {
+    const started = Date.now();
+    const timer = setInterval(() => {
+      const socket = net.connect({ host: '127.0.0.1', port });
+      socket.setTimeout(500);
+      socket.once('connect', () => {
+        socket.destroy();
+        clearInterval(timer);
+        log('Redis acepta conexiones con los argumentos de la app.');
+        shutdownAndCheck().then((parado) => {
+          fs.rmSync(redisData, { recursive: true, force: true });
+          if (!parado) reject(new Error('Redis no se detuvo tras la prueba.'));
+          else log('Redis se detuvo correctamente (shutdown nosave).');
+          resolve();
+        }).catch(reject);
+      });
+      socket.once('timeout', () => socket.destroy());
+      socket.once('error', () => socket.destroy());
+      if (child.exitCode !== null) {
+        clearInterval(timer);
+        reject(new Error(`redis-server.exe termino durante la prueba (codigo ${child.exitCode}).`));
+        return;
+      }
+      if (Date.now() - started > 15000) {
+        clearInterval(timer);
+        child.kill();
+        reject(new Error('Redis no acepto conexiones en 15 segundos.'));
+      }
+    }, 300);
+  });
+}
+
+// --- 8. Resumen ------------------------------------------------------------------
 
 function printSummary() {
   log('Recursos preparados:');
@@ -349,15 +496,18 @@ function printSummary() {
   log(`  build/frontend/dist  ${mb(dirSize(stagedDist))}`);
   log(`  build/jre            ${mb(dirSize(jreDir))}`);
   log(`  vendor/mariadb       ${mb(dirSize(mariadbDir))}`);
+  log(`  vendor/redis         ${mb(dirSize(redisDir))}`);
   log('Listo. Ahora: npm run dist');
 }
 
 async function main() {
   ensureSourceArtifacts();
   await ensureMariaDb();
+  await ensureRedis();
   createJre();
   stageArtifacts();
   smokeTest();
+  await smokeTestRedis();
   printSummary();
 }
 

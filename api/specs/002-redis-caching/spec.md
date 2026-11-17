@@ -19,17 +19,26 @@ empezar de cero.
   instante para no esperar lecturas repetidas a la base de datos.
 - H2: Como administrador quiero que, tras dar de alta, editar o dar de baja un médico, la
   siguiente consulta muestre los datos actualizados para no trabajar con listas viejas.
+  (Matiz: si la invalidación de caché fallara, la copia vieja puede servirse hasta su
+  caducidad — 10 minutos, RF-10; la fuente de verdad siempre es la base de datos.)
 - H3: Como usuario quiero que, si la caché falla, la aplicación siga funcionando con el
   comportamiento de seguridad actual para no quedarme sin la clínica por una avería técnica.
 
 ## Requisitos funcionales (criterios de aceptación en EARS)
-- RF-1: CUANDO un usuario consulta el listado de médicos o la disponibilidad, EL SISTEMA sirve
-  la respuesta desde la caché si existe copia vigente, y solo consulta la base de datos cuando
-  no hay copia (la primera lectura la rellena; la segunda y siguientes no tocan la base de
-  datos, comprobable en logs).
+- Definición (RF-1/RF-10): una copia en caché es **vigente** si no fue invalidada por una
+  escritura posterior y no caducó su TTL de seguridad (10 minutos). La frescura principal es
+  la **invalidación activa** al escribir; el TTL es solo respaldo.
+- RF-1: CUANDO un usuario consulta el listado de médicos, el detalle de un médico o la
+  disponibilidad (elegibilidad de médico libre por especialidad y fecha), EL SISTEMA sirve esa
+  lectura desde la caché si existe copia vigente, y solo consulta la base de datos cuando no
+  hay copia (la primera lectura la rellena; la segunda y siguientes no tocan la base de datos
+  para ESA lectura, comprobable en logs). El flujo completo de reserva de consultas sigue
+  tocando la base de datos para sus validaciones y guardado: lo cacheado es solo la query de
+  disponibilidad dentro de ese flujo (decisión B1).
 - RF-2: SI se registra, modifica o elimina un médico (o su disponibilidad), ENTONCES EL SISTEMA
-  invalida las entradas de caché afectadas antes de responder a quien escribió, y si la
-  invalidación falla responde la escritura con normalidad y lo registra en el log.
+  invalida POR PREFIJO las entradas de caché afectadas (`medicos:*` y `disponibilidad:*`)
+  antes de responder a quien escribió, y si la invalidación falla responde la escritura con
+  normalidad y lo registra en el log (la copia vieja caduca sola a los 10 minutos, RF-10).
 - RF-3: MIENTRAS el servicio de caché no esté disponible (no arranca o se cae a mitad de
   sesión), EL SISTEMA funciona en modo degradado: lecturas directas a la base de datos y
   seguridad en memoria (comportamiento actual), con una advertencia clara en el log, sin
@@ -69,8 +78,9 @@ empezar de cero.
 - Plataformas: solo Windows x64, igual que el resto del paquete portable.
 
 ## Casos límite
-- La caché se cae durante una escritura de médico: la escritura no se pierde ni queda a medias;
-  se confirma y se registra el error.
+- La caché se cae durante una escritura de médico: la escritura a la base de datos no se
+  pierde ni queda a medias; se confirma y se registra el error. La copia vieja en caché (si
+  quedó) caduca a los 10 minutos; la invalidación fallida se registra en el log (RF-2/RF-10).
 - Lectura concurrente con escritura: el lector ve la versión anterior o la nueva, nunca datos
   mezclados ni "fantasmas" entre sesiones.
 - La caché se reinicia con una IP bloqueada: el bloqueo se pierde y el conteo vuelve a cero
@@ -100,6 +110,19 @@ empezar de cero.
 - Release publicada en GitHub como `v0.1.1` con el ZIP generado por el workflow.
 
 ## Dudas abiertas
-- [NECESITA ACLARACIÓN] Producto concreto de caché para Windows portable (distribución, versión
-  y tamaño que añade al ZIP): se decide en el plan; la spec solo exige el comportamiento
-  descrito.
+- [RESUELTA 2026-11-12] Producto de caché concreto: binario comunitario
+  `zkteco-home/redis-windows`, tag inmutable `8.10.3`, descarga por URL del tag con
+  SHA-256 propia verificada en `prepare.js`. Decidido en `plan.md` §5.5 (excepción a
+  «stack mínimo» justificada en §0 del plan).
+
+## Apéndice — decisiones tomadas durante la implementación (registradas aquí para el
+punto 2 de la constitución: «exactamente lo especificado, ni más ni menos»)
+- Caché también del **detalle** de médico (`medicos:detalle:<id>`): lectura idéntica en
+  naturaleza al listado (RF-1); se registra para que quede dentro del texto.
+- Descarga de `redis-cli.exe` y `redis.conf` junto a `redis-server.exe` (RF-8 necesita
+  el CLI para la parada ordenada; el conf documenta la configuración base del binario).
+- `maxmemory 128mb` con política `allkeys-lru`: límite interno de la app, más holgado
+  que el RNF de ~200 MB de proceso (RNF Rendimiento).
+- Cuarto puerto dinámico para Redis, mismo mecanismo que los otros tres (RF-7).
+- Smoke-test de Redis en `prepare.js`: arranque con los argumentos reales de la app y
+  shutdown antes de empaquetar (QA del paso RF-7, mismo espíritu que la prueba del jar).

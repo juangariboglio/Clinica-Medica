@@ -85,4 +85,4 @@ dejarlo en la memoria.
 
 ## Reglas
 - Lee `docs/constitution.md` y la spec activa (`specs/NNN-*/`) antes de tocar código. 
-
+- Yo tomo la decision para subir la version a GitHub, cada version se sube como la siguiente, es decir, 0.1.n=>

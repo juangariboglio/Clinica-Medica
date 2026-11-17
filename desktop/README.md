@@ -19,7 +19,8 @@ del ZIP, sin carpeta contenedora) se obtiene:
     ├── api/api.jar                   # API Spring Boot
     ├── frontend/dist/                # interfaz web compilada
     ├── jre/                          # JRE 17 recortada con jlink (~44 MB)
-    └── vendor/mariadb/               # MariaDB 11.4.13 portable (~290 MB)
+    ├── vendor/mariadb/               # MariaDB 11.4.13 portable (~290 MB)
+    └── vendor/redis/                 # Redis 8.10.3 portable (~5 MB, caché)
 ```
 
 La app usa **siempre** el Java de `resources/jre` y el MariaDB de `resources/vendor`,
@@ -56,6 +57,8 @@ npm run dist
    - comprueba que existan el jar y el `dist` (si faltan, falla indicando el comando);
    - descarga MariaDB 11.4.13 si no está, **verifica su SHA-256** y la extrae en
      `vendor/mariadb`;
+   - descarga Redis 8.10.3 si no está (tag inmutable, **SHA-256 verificado**) y
+     **prueba el binario** con los mismos argumentos que usa la app;
    - crea la JRE con `jlink` en `build/jre` (solo los módulos que necesita Spring Boot);
    - copia el jar y el `dist` a `build/`;
    - **prueba el jar con esa JRE** antes de empaquetar (si faltara un módulo, avisa).
@@ -86,8 +89,9 @@ arranque:
 ```text
 data/
 ├── config.json      # secreto JWT y contraseñas aleatorias (solo lectura del usuario)
-├── logs/            # desktop.log, api.log y mariadb.log
-└── mysql/           # datos de MariaDB (InnoDB, base vollmed_api)
+├── logs/            # desktop.log, api.log, mariadb.log y redis.log
+├── mysql/           # datos de MariaDB (InnoDB, base vollmed_api)
+└── redis/           # directorio de trabajo de Redis (la caché no persiste)
 ```
 
 Todo es local: no se envía nada a Internet.
@@ -99,8 +103,31 @@ Todo es local: no se envía nada a Internet.
 3. Vuelve a abrir el `.exe`: se crea de nuevo `data/`, se inicializa MariaDB y se
    recrea el usuario demo `recepcion.e2e` / `Vollmed2026!`.
 
-Los puertos (web, API y MariaDB) se eligen libres en cada arranque, así que no hay que
-configurar nada ni preocuparse por conflictos.
+Los puertos (web, API, MariaDB y Redis) se eligen libres en cada arranque, así que no
+hay que configurar nada ni preocuparse por conflictos.
+
+## Caché con Redis (spec 002)
+
+La app incluye un **Redis portable 8.10.3** que acelera lecturas frecuentes (listado y
+detalle de médicos, disponibilidad por especialidad y fecha) y guarda los contadores
+de seguridad (intentos de login fallidos por IP y tickets de WebSocket). No hay que
+configurar nada: arranca y se para junto con el resto de servicios.
+
+- **Origen del binario**: compilación comunitaria del tag inmutable
+  [`8.10.3` de `zkteco-home/redis-windows`](https://github.com/zkteco-home/redis-windows).
+  `prepare.js` lo descarga y **verifica su SHA-256** en cada empaquetado. Redis es
+  software con licencia **BSD**; el binario lo mantiene un proyecto comunitario
+  (no oficial de Redis Ltd.), se fija por hash y, si el tag cambiara, el empaquetado
+  fallaría en vez de meter algo no verificado.
+- **La caché no es la fuente de verdad**: si Redis no puede arrancar (por ejemplo, si
+  el antivirus bloqueara el binario), la app arranca igual en **modo degradado**, sin
+  caché, leyendo siempre de MariaDB. Todo lo importante vive en la base de datos.
+- **No persiste**: la caché se vacía al cerrar la app (`--save ""`, sin dump de disco).
+  Consecuencia práctica: si una IP quedó **bloqueada por 10 intentos fallidos de
+  login**, ese bloqueo se pierde al reiniciar la app y el contador vuelve a cero. Es
+  una decisión de seguridad intencional: no guardar datos sensibles en disco.
+- **Empezar de cero**: borrar `data/` también borra la caché (no hay nada que
+  conservar) y regenera la contraseña aleatoria de Redis en `config.json`.
 
 ## Limitaciones conocidas
 

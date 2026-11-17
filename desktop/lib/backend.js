@@ -4,6 +4,7 @@ const http = require('http');
 const path = require('path');
 const { spawn, execFileSync } = require('child_process');
 const { runMysql, DEMO_PASSWORD_HASH } = require('./database');
+const { variablesEntornoCache } = require('./cache-logica');
 
 function timestamp() {
   return new Date().toISOString();
@@ -125,7 +126,7 @@ function resolveJava(paths) {
   return 'java';
 }
 
-async function start({ paths, config, apiPort, webPort, dbPort }) {
+async function start({ paths, config, apiPort, webPort, dbPort, redis }) {
   const { database } = config;
   const args = [
     '-jar', paths.jarFile,
@@ -134,12 +135,20 @@ async function start({ paths, config, apiPort, webPort, dbPort }) {
     `--app.websocket.allowed-origins=http://127.0.0.1:${webPort}`,
   ];
 
+  // Cache Redis (spec 002): si el servicio no esta disponible, la funcion
+  // pura devuelve solo VOLLMED_CACHE_ENABLED=false (modo degradado, RF-3).
+  const redisDisponible = Boolean(redis && redis.disponible);
   const env = {
     ...process.env,
     VOLLMED_DB_URL: `jdbc:mariadb://127.0.0.1:${dbPort}/${database.name}`,
     VOLLMED_DB_USERNAME: database.user,
     VOLLMED_DB_PASSWORD: database.userPassword,
     VOLLMED_JWT_SECRET: config.jwtSecret,
+    ...variablesEntornoCache(
+      redisDisponible,
+      redisDisponible ? redis.port : null,
+      redisDisponible ? config.redis.password : null
+    ),
   };
 
   appendLog(paths.apiLog, `Arrancando API en el puerto ${apiPort}.`);
