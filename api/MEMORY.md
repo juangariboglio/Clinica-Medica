@@ -85,7 +85,20 @@ Memoria del proyecto entre sesiones. Máximo ~50 líneas: resume o elimina lo qu
   añadido a JLINK_MODULES + guardas en createJre que falla si falta; (3) añadido
   `logging.level.org.hibernate.SQL=DEBUG` a application-desktop.properties (RF-1 era
   "comprobable en logs" pero show-sql=false). Suites: 49/49 JUnit, 23/23 node --test.
-- **Pendiente**: T8 release v0.1.1. TODO SIN COMMITEAR hasta que el usuario decida.
+- **T8 ✅** (2026-11-17): release **v0.1.1** publicada. Versión 0.1.1 en desktop/package.json,
+  commit `5fe89de` (38 ficheros, 49/49 JUnit + 23/23 node --test antes de commitear), tag
+  `v0.1.1` empujado explícito (--follow-tags NO empuja tags ligeros). Run
+  `release-desktop` de CI: **success**; release con asset
+  `ClinicaMedicaVollmed-0.1.1-win-x64.zip` (331,2 MB). QA del ZIP de CI: estructura
+  correcta, SHA-256 de redis-server.exe verificado, jre/release contiene jdk.net, E2E
+  en carpeta limpia (14,6 s arranque, 2 lecturas cacheadas, cierre 0 procesos).
+  **Fallo PREEXISTENTE**: CodeQL falla desde el 9-nov (schedule en commit anterior a
+  la spec 002; falla en el paso "analyze" de Java y JavaScript). Investigar aparte:
+  no bloquea la release.
+- **Estado spec 002**: CERRADA. F0–F5 (v0.1.0) + spec 002 (v0.1.1) en GitHub.
+  Pendientes menores: CodeQL (preexistente), ICO multi-imagen, compresión del ZIP,
+  1 vulnerabilidad moderada de Dependabot, riesgos futuros del QA de spec (eviction
+  de claves de seguridad, switchover Redis↔memoria).
 
 ## Correr la suite completa de backend (los 3 tests @SpringBootTest)
 - Necesitan MySQL/MariaDB real con migraciones: definir `VOLLMED_DB_PASSWORD` (y si
