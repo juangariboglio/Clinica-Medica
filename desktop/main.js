@@ -5,6 +5,7 @@ const net = require('net');
 const { app, BrowserWindow, dialog, shell } = require('electron');
 const { getPaths, ensureDirectories, loadOrCreateConfig } = require('./lib/config');
 const database = require('./lib/database');
+const cache = require('./lib/cache');
 const backend = require('./lib/backend');
 const web = require('./lib/web');
 
@@ -12,9 +13,11 @@ const state = {
   paths: null,
   config: null,
   dbPort: null,
+  redisPort: null,
   apiPort: null,
   webPort: null,
   db: null,
+  redis: null,
   backend: null,
   web: null,
   mainWindow: null,
@@ -58,11 +61,11 @@ function findFreePort() {
 
 async function choosePorts() {
   const ports = new Set();
-  while (ports.size < 3) {
+  while (ports.size < 4) {
     ports.add(await findFreePort());
   }
-  const [webPort, apiPort, dbPort] = [...ports];
-  return { webPort, apiPort, dbPort };
+  const [webPort, apiPort, dbPort, redisPort] = [...ports];
+  return { webPort, apiPort, dbPort, redisPort };
 }
 
 function setSplashStatus(text) {
@@ -158,7 +161,7 @@ function focusExistingWindow() {
 }
 
 async function shutdown() {
-  // Orden: API -> servidor web -> base de datos.
+  // Orden: API -> servidor web -> Redis -> base de datos.
   try {
     await backend.stop(state.backend);
   } catch (error) {
@@ -169,6 +172,12 @@ async function shutdown() {
     await web.stop();
   } catch (error) {
     console.error('Error al parar el servidor web:', error);
+  }
+
+  try {
+    await cache.stop(state.redis, state.paths);
+  } catch (error) {
+    console.error('Error al parar Redis:', error);
   }
 
   try {
@@ -211,7 +220,8 @@ async function boot() {
     state.webPort = ports.webPort;
     state.apiPort = ports.apiPort;
     state.dbPort = ports.dbPort;
-    log(`Puertos: web=${state.webPort}, api=${state.apiPort}, mariadb=${state.dbPort}.`);
+    state.redisPort = ports.redisPort;
+    log(`Puertos: web=${state.webPort}, api=${state.apiPort}, mariadb=${state.dbPort}, redis=${state.redisPort}.`);
 
     setSplashStatus('Iniciando la base de datos…');
     state.db = await database.start({
@@ -220,6 +230,18 @@ async function boot() {
       port: state.dbPort,
     });
 
+    setSplashStatus('Iniciando el servicio de caché…');
+    // SI Redis falla, cache.start NO lanza: devuelve disponible=false y la
+    // app sigue (el backend arrancara con la cache desactivada, RF-3).
+    state.redis = await cache.start({
+      paths: state.paths,
+      config: state.config,
+      port: state.redisPort,
+    });
+    log(state.redis.disponible
+      ? `Cache Redis activa en 127.0.0.1:${state.redisPort}.`
+      : 'Cache Redis no disponible: modo degradado sin cache.');
+
     setSplashStatus('Iniciando la API…');
     state.backend = await backend.start({
       paths: state.paths,
@@ -227,6 +249,7 @@ async function boot() {
       apiPort: state.apiPort,
       webPort: state.webPort,
       dbPort: state.dbPort,
+      redis: state.redis,
     });
 
     setSplashStatus('Preparando la interfaz…');

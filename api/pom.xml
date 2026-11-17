@@ -119,6 +119,13 @@
 			<groupId>org.springframework</groupId>
 			<artifactId>spring-websocket</artifactId>
 		</dependency>
+		<!-- Cache con Redis de la version portable (spec 002). EXCEPCION a la
+		     constitucion punto 1 (sin dependencias extra): la spec 002 manda
+		     introducir Redis (plan.md §0). Cliente Lettuce, gestionado por el BOM. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-data-redis</artifactId>
+		</dependency>
 
 
 	</dependencies>

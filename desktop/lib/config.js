@@ -21,6 +21,12 @@ function getPaths({ isPackaged }) {
     logDir: path.join(dataDir, 'logs'),
     configFile: path.join(dataDir, 'config.json'),
     mysqlDataDir: path.join(dataDir, 'mysql'),
+    // Redis de la spec 002: binario en vendor/redis (lo descarga prepare.js);
+    // sin el binario la app arranca en modo degradado, sin bloquear (RF-3).
+    redisVendorDir: isPackaged
+      ? path.join(process.resourcesPath, 'vendor', 'redis')
+      : path.join(desktopDir, 'vendor', 'redis'),
+    redisDataDir: path.join(dataDir, 'redis'),
     vendorDir: isPackaged
       ? path.join(process.resourcesPath, 'vendor', 'mariadb')
       : path.join(desktopDir, 'vendor', 'mariadb'),
@@ -45,12 +51,15 @@ function getPaths({ isPackaged }) {
   paths.mysqlInstallDb = path.join(paths.mariadbBinDir, 'mysql_install_db.exe');
   paths.mariadbLog = path.join(paths.logDir, 'mariadb.log');
   paths.apiLog = path.join(paths.logDir, 'api.log');
+  paths.redisServer = path.join(paths.redisVendorDir, 'redis-server.exe');
+  paths.redisCli = path.join(paths.redisVendorDir, 'redis-cli.exe');
+  paths.redisLog = path.join(paths.logDir, 'redis.log');
 
   return paths;
 }
 
 function ensureDirectories(paths) {
-  for (const dir of [paths.dataDir, paths.logDir, paths.mysqlDataDir]) {
+  for (const dir of [paths.dataDir, paths.logDir, paths.mysqlDataDir, paths.redisDataDir]) {
     fs.mkdirSync(dir, { recursive: true });
   }
 }
@@ -70,6 +79,10 @@ function createConfig() {
       user: 'vollmed',
       userPassword: randomSecret(32),
       rootPassword: randomSecret(32),
+    },
+    // Caché Redis (spec 002): password aleatoria propia de esta instalación
+    redis: {
+      password: randomSecret(32),
     },
   };
 }
@@ -92,9 +105,17 @@ function loadOrCreateConfig(paths) {
     return config;
   }
 
-  const config = JSON.parse(fs.readFileSync(paths.configFile, 'utf8'));
+  let config = JSON.parse(fs.readFileSync(paths.configFile, 'utf8'));
   if (!config.jwtSecret || config.jwtSecret.length < 32 || !config.database) {
     throw new Error('El archivo config.json esta incompleto o no es valido.');
+  }
+  // Config de una version anterior (v0.1.0): se ANADE redis.password sin
+  // regenerar jwtSecret ni las claves de MariaDB (RF-9; funcion pura testeada
+  // en test/cache-config.test.mjs).
+  if (!config.redis || !config.redis.password) {
+    const { mezclarConfig } = require('./cache-logica');
+    config = mezclarConfig(config, randomSecret(32));
+    saveConfig(paths, config);
   }
   return config;
 }

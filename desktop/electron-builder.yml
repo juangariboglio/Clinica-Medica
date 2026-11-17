@@ -9,6 +9,7 @@
 #   resources/api/api.jar          (extraResources)
 #   resources/frontend/dist        (extraResources)
 #   resources/vendor/mariadb       (extraResources)
+#   resources/vendor/redis         (extraResources, spec 002: cache)
 #   resources/jre                  (extraResources)
 #   resources/app.asar             (main.js, splash.html, lib/**, package.json + deps)
 #   data/                          (lo crea la app junto al .exe al primer arranque)
@@ -38,6 +39,9 @@ extraResources:
     to: frontend/dist
   - from: vendor/mariadb
     to: vendor/mariadb
+  # Redis portable (spec 002): la shell lo busca en resources/vendor/redis.
+  - from: vendor/redis
+    to: vendor/redis
   - from: build/jre
     to: jre
 
