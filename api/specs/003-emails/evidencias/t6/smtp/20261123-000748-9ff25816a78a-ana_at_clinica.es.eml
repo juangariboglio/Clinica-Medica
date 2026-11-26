@@ -1,0 +1,46 @@
+Date: Mon, 23 Nov 2026 00:07:48 -0300 (ART)
+From: =?UTF-8?Q?Cl=C3=ADnica_Voll?= <avisos@clinica.es>
+To: ana@clinica.es
+Message-ID: <1759410679.26.1795403268940@host.docker.internal>
+Subject: Cita confirmada: 25/11/2026 a las 09:00
+MIME-Version: 1.0
+Content-Type: multipart/mixed; 
+	boundary="----=_Part_23_518991028.1795403268938"
+
+------=_Part_23_518991028.1795403268938
+Content-Type: multipart/related; 
+	boundary="----=_Part_24_1731169197.1795403268939"
+
+------=_Part_24_1731169197.1795403268939
+Content-Type: multipart/alternative; 
+	boundary="----=_Part_25_1306690089.1795403268939"
+
+------=_Part_25_1306690089.1795403268939
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: quoted-printable
+
+Hola, Dra. Ana P=C3=A9rez:
+
+La cita ha quedado confirmada.
+
+Fecha: 25/11/2026 a las 09:00
+Especialidad: CARDIOLOGIA
+Paciente: Prueba App Cerrada
+Tel=C3=A9fono del paciente: 600000006
+Email del paciente: cerrada@example.com
+Cl=C3=ADnica: Cl=C3=ADnica Voll
+Direcci=C3=B3n: Calle Mayor 1, Madrid
+------=_Part_25_1306690089.1795403268939
+Content-Type: text/html;charset=UTF-8
+Content-Transfer-Encoding: quoted-printable
+
+<p>Hola, Dra. Ana P=C3=A9rez:</p><p>La cita ha quedado confirmada.</p><ul><=
+li>Fecha: 25/11/2026 a las 09:00</li><li>Especialidad: CARDIOLOGIA</li><li>=
+Paciente: Prueba App Cerrada</li><li>Tel=C3=A9fono del paciente: 600000006<=
+/li><li>Email del paciente: cerrada@example.com</li><li>Cl=C3=ADnica: Cl=C3=
+=ADnica Voll</li><li>Direcci=C3=B3n: Calle Mayor 1, Madrid</li></ul>
+------=_Part_25_1306690089.1795403268939--
+
+------=_Part_24_1731169197.1795403268939--
+
+------=_Part_23_518991028.1795403268938--

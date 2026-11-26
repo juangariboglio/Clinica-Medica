@@ -1,0 +1,46 @@
+Date: Sun, 22 Nov 2026 23:31:03 -0300 (ART)
+From: =?UTF-8?Q?Cl=C3=ADnica_Voll?= <avisos@clinica.es>
+To: ana@clinica.es
+Message-ID: <531465855.28.1795401063929@host.docker.internal>
+Subject: Cita cancelada: 26/11/2026 a las 09:00
+MIME-Version: 1.0
+Content-Type: multipart/mixed; 
+	boundary="----=_Part_25_754321409.1795401063927"
+
+------=_Part_25_754321409.1795401063927
+Content-Type: multipart/related; 
+	boundary="----=_Part_26_690317277.1795401063927"
+
+------=_Part_26_690317277.1795401063927
+Content-Type: multipart/alternative; 
+	boundary="----=_Part_27_1924936946.1795401063928"
+
+------=_Part_27_1924936946.1795401063928
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: quoted-printable
+
+Hola, Dra. Ana P=C3=A9rez:
+
+La cita ha sido cancelada.
+
+Fecha: 26/11/2026 a las 09:00
+Especialidad: CARDIOLOGIA
+Paciente: Juan Ruiz
+Tel=C3=A9fono del paciente: 600000000
+Email del paciente: juan@example.com
+Cl=C3=ADnica: Cl=C3=ADnica Voll
+Direcci=C3=B3n: Calle Mayor 1, Madrid
+------=_Part_27_1924936946.1795401063928
+Content-Type: text/html;charset=UTF-8
+Content-Transfer-Encoding: quoted-printable
+
+<p>Hola, Dra. Ana P=C3=A9rez:</p><p>La cita ha sido cancelada.</p><ul><li>F=
+echa: 26/11/2026 a las 09:00</li><li>Especialidad: CARDIOLOGIA</li><li>Paci=
+ente: Juan Ruiz</li><li>Tel=C3=A9fono del paciente: 600000000</li><li>Email=
+ del paciente: juan@example.com</li><li>Cl=C3=ADnica: Cl=C3=ADnica Voll</li=
+><li>Direcci=C3=B3n: Calle Mayor 1, Madrid</li></ul>
+------=_Part_27_1924936946.1795401063928--
+
+------=_Part_26_690317277.1795401063927--
+
+------=_Part_25_754321409.1795401063927--

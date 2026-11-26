@@ -88,7 +88,7 @@ arranque:
 
 ```text
 data/
-├── config.json      # secreto JWT y contraseñas aleatorias (solo lectura del usuario)
+├── config.json      # secreto JWT, contraseñas aleatorias y configuración de correo (solo lectura del usuario)
 ├── logs/            # desktop.log, api.log, mariadb.log y redis.log
 ├── mysql/           # datos de MariaDB (InnoDB, base vollmed_api)
 └── redis/           # directorio de trabajo de Redis (la caché no persiste)
@@ -128,6 +128,68 @@ configurar nada: arranca y se para junto con el resto de servicios.
   una decisión de seguridad intencional: no guardar datos sensibles en disco.
 - **Empezar de cero**: borrar `data/` también borra la caché (no hay nada que
   conservar) y regenera la contraseña aleatoria de Redis en `config.json`.
+
+## Correo electrónico (spec 003)
+
+La app puede avisar por email al **agendar**, al **cancelar** y con un **recordatorio el día
+anterior** a la cita. Los correos salen contra el **servidor SMTP de la clínica**; no se usa
+ningún servicio en la nube ni hace falta una clave de API.
+
+### Configuración
+
+Se edita el bloque `email` de `data/config.json` (cerrar la app antes de cambiarlo):
+
+```json
+"email": {
+  "habilitado": false,
+  "host": "",
+  "puerto": 587,
+  "usuario": "",
+  "password": "",
+  "cifrado": "STARTTLS",
+  "remitenteNombre": "",
+  "remitenteEmail": "",
+  "clinicaNombre": "",
+  "clinicaDireccion": "",
+  "horaRecordatorio": "18:00"
+}
+```
+
+- **`habilitado`**: poner `true` cuando el servidor y el remitente estén completos.
+- **`host` y `puerto`**: datos del servidor SMTP. Habitualmente `587` con STARTTLS o `465`
+  con SSL.
+- **`cifrado`**: `STARTTLS` (por defecto) o `SSL`. El envío **siempre va cifrado**; si el
+  servidor no ofrece TLS, el aviso no sale y queda pendiente.
+- **`usuario` y `password`**: solo si el servidor exige autenticación. Se ponen las dos o
+  ninguna.
+- **`remitenteNombre` y `remitenteEmail`**: nombre visible y dirección desde la que se
+  envían los avisos. **Sin remitente no se envía nada.**
+- **`clinicaNombre` y `clinicaDireccion`**: datos que aparecen en el pie del correo. Son
+  opcionales: si faltan, esas líneas se omiten.
+- **`horaRecordatorio`**: hora local en formato `HH:mm` de 24 horas del día anterior a la
+  cita (`18:00` por defecto).
+
+Los correos incluyen la fecha y hora de la cita y los datos de contacto de la otra parte;
+**nunca** incluyen motivo de consulta, notas ni diagnósticos.
+
+### Sin servidor de correo
+
+La app funciona igual: si faltan el servidor o el remitente, o `habilitado` es `false`,
+**no se envía ningún correo**. Los avisos quedan **pendientes en la cola local** (dentro de
+MariaDB), se anota el motivo en `data/logs/api.log` y salen solos en cuanto se corrige la
+configuración y se reinicia la app. La cita se guarda siempre, aunque el correo falle.
+
+### Alcance y límites
+
+- Los avisos de cancelación que siguen pendientes **caducan a los 7 días naturales** y se
+  registran como descartados. Los de agendamiento y recordatorio se descartan cuando la cita
+  ya pasó o se canceló.
+- Las consultas agendadas **antes** de instalar esta versión no reciben recordatorio (no
+  existe aviso encolado); si se cancelan, sí reciben el aviso de cancelación.
+- Un doble clic al cancelar no duplica los correos: la cola guarda un aviso por consulta,
+  tipo y destinatario.
+- Para revisar el estado de la cola: tabla `envios_email` de MariaDB y una línea por intento
+  en `data/logs/api.log`.
 
 ## Limitaciones conocidas
 

@@ -1,0 +1,47 @@
+Date: Mon, 23 Nov 2026 00:05:48 -0300 (ART)
+From: =?UTF-8?Q?Cl=C3=ADnica_Voll?= <avisos@clinica.es>
+To: cerrada@example.com
+Message-ID: <686541370.3.1795403148212@host.docker.internal>
+Subject: Recordatorio: tu cita del 24/11/2026 a las 09:00
+MIME-Version: 1.0
+Content-Type: multipart/mixed; 
+	boundary="----=_Part_0_1297597715.1795403148170"
+
+------=_Part_0_1297597715.1795403148170
+Content-Type: multipart/related; 
+	boundary="----=_Part_1_196519166.1795403148178"
+
+------=_Part_1_196519166.1795403148178
+Content-Type: multipart/alternative; 
+	boundary="----=_Part_2_188065804.1795403148181"
+
+------=_Part_2_188065804.1795403148181
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: quoted-printable
+
+Hola, Prueba App Cerrada:
+
+Te recordamos que tienes una cita.
+
+Fecha: 24/11/2026 a las 09:00
+Especialidad: CARDIOLOGIA
+M=C3=A9dico: Dra. Ana P=C3=A9rez
+Tel=C3=A9fono del m=C3=A9dico: 611111111
+Email del m=C3=A9dico: ana@clinica.es
+Cl=C3=ADnica: Cl=C3=ADnica Voll
+Direcci=C3=B3n: Calle Mayor 1, Madrid
+------=_Part_2_188065804.1795403148181
+Content-Type: text/html;charset=UTF-8
+Content-Transfer-Encoding: quoted-printable
+
+<p>Hola, Prueba App Cerrada:</p><p>Te recordamos que tienes una cita.</p><u=
+l><li>Fecha: 24/11/2026 a las 09:00</li><li>Especialidad: CARDIOLOGIA</li><=
+li>M=C3=A9dico: Dra. Ana P=C3=A9rez</li><li>Tel=C3=A9fono del m=C3=A9dico: =
+611111111</li><li>Email del m=C3=A9dico: ana@clinica.es</li><li>Cl=C3=ADnic=
+a: Cl=C3=ADnica Voll</li><li>Direcci=C3=B3n: Calle Mayor 1, Madrid</li></ul=
+>
+------=_Part_2_188065804.1795403148181--
+
+------=_Part_1_196519166.1795403148178--
+
+------=_Part_0_1297597715.1795403148170--

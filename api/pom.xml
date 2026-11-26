@@ -126,6 +126,14 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-data-redis</artifactId>
 		</dependency>
+		<!-- Envio de emails por SMTP de la spec 003. EXCEPCION a la constitucion
+		     punto 1 (sin dependencias extra): la spec 003 manda introducir SMTP.
+		     En Boot 4 el starter arrastra spring-boot-mail, que aporta la
+		     autoconfiguracion de JavaMailSender (igual que pasó con Flyway). -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-mail</artifactId>
+		</dependency>
 
 
 	</dependencies>

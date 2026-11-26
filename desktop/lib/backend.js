@@ -5,6 +5,7 @@ const path = require('path');
 const { spawn, execFileSync } = require('child_process');
 const { runMysql, DEMO_PASSWORD_HASH } = require('./database');
 const { variablesEntornoCache } = require('./cache-logica');
+const { variablesEntornoEmail } = require('./email-logica');
 
 function timestamp() {
   return new Date().toISOString();
@@ -149,6 +150,9 @@ async function start({ paths, config, apiPort, webPort, dbPort, redis }) {
       redisDisponible ? redis.port : null,
       redisDisponible ? config.redis.password : null
     ),
+    // Correo (spec 003): sin servidor o remitente se pasa enabled=false y el
+    // backend queda en modo "solo cola".
+    ...variablesEntornoEmail(config),
   };
 
   appendLog(paths.apiLog, `Arrancando API en el puerto ${apiPort}.`);

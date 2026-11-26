@@ -1,0 +1,47 @@
+Date: Sun, 22 Nov 2026 23:58:31 -0300 (ART)
+From: =?UTF-8?Q?Cl=C3=ADnica_Voll?= <avisos@clinica.es>
+To: recordatorio2@example.com
+Message-ID: <1072403193.23.1795402711408@host.docker.internal>
+Subject: Recordatorio: tu cita del 23/11/2026 a las 10:00
+MIME-Version: 1.0
+Content-Type: multipart/mixed; 
+	boundary="----=_Part_20_1942035743.1795402711406"
+
+------=_Part_20_1942035743.1795402711406
+Content-Type: multipart/related; 
+	boundary="----=_Part_21_1527697593.1795402711406"
+
+------=_Part_21_1527697593.1795402711406
+Content-Type: multipart/alternative; 
+	boundary="----=_Part_22_733868197.1795402711406"
+
+------=_Part_22_733868197.1795402711406
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: quoted-printable
+
+Hola, Prueba Recordatorio Dos:
+
+Te recordamos que tienes una cita.
+
+Fecha: 23/11/2026 a las 10:00
+Especialidad: CARDIOLOGIA
+M=C3=A9dico: Dra. Ana P=C3=A9rez
+Tel=C3=A9fono del m=C3=A9dico: 611111111
+Email del m=C3=A9dico: ana@clinica.es
+Cl=C3=ADnica: Cl=C3=ADnica Voll
+Direcci=C3=B3n: Calle Mayor 1, Madrid
+------=_Part_22_733868197.1795402711406
+Content-Type: text/html;charset=UTF-8
+Content-Transfer-Encoding: quoted-printable
+
+<p>Hola, Prueba Recordatorio Dos:</p><p>Te recordamos que tienes una cita.<=
+/p><ul><li>Fecha: 23/11/2026 a las 10:00</li><li>Especialidad: CARDIOLOGIA<=
+/li><li>M=C3=A9dico: Dra. Ana P=C3=A9rez</li><li>Tel=C3=A9fono del m=C3=A9d=
+ico: 611111111</li><li>Email del m=C3=A9dico: ana@clinica.es</li><li>Cl=C3=
+=ADnica: Cl=C3=ADnica Voll</li><li>Direcci=C3=B3n: Calle Mayor 1, Madrid</l=
+i></ul>
+------=_Part_22_733868197.1795402711406--
+
+------=_Part_21_1527697593.1795402711406--
+
+------=_Part_20_1942035743.1795402711406--

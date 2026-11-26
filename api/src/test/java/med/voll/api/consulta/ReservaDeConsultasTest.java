@@ -8,6 +8,7 @@ package med.voll.api.consulta;
 import med.voll.api.Especialidad;
 import med.voll.api.infra.cache.CacheGateway;
 import med.voll.api.infra.cache.ClavesCache;
+import med.voll.api.infra.email.NotificacionConsultaService;
 import med.voll.api.medico.Medico;
 import med.voll.api.medico.MedicoRepository;
 import med.voll.api.paciente.PacienteRepository;
@@ -32,9 +33,10 @@ class ReservaDeConsultasTest {
     private final PacienteRepository pacienteRepository = mock(PacienteRepository.class);
     private final ConsultaRepository consultaRepository = mock(ConsultaRepository.class);
     private final CacheGateway cache = mock(CacheGateway.class);
+    private final NotificacionConsultaService notificacion = mock(NotificacionConsultaService.class);
     // sin validadores en el test: solo interesa el camino de la cache
     private final ReservaDeConsultas servicio = new ReservaDeConsultas(
-            medicoRepository, pacienteRepository, consultaRepository, List.of(), cache);
+            medicoRepository, pacienteRepository, consultaRepository, List.of(), cache, notificacion);
 
     private static final LocalDateTime FECHA = LocalDateTime.of(2026, 11, 20, 10, 0);
 
@@ -99,6 +101,7 @@ class ReservaDeConsultasTest {
         servicio.reservar(sinMedico());
 
         verify(cache).invalidarPrefijo("disponibilidad");
+        verify(notificacion).notificarAgendamiento(any(Consulta.class));
     }
 
     @Test
@@ -111,5 +114,6 @@ class ReservaDeConsultasTest {
         servicio.cancelar(new DTOCancelamientoConsulta(9L, MotivoCancelamiento.PACIENTE_DESISTIO));
 
         verify(cache).invalidarPrefijo("disponibilidad");
+        verify(notificacion).notificarCancelacion(any(Consulta.class));
     }
 }

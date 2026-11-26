@@ -1,7 +1,7 @@
 # AGENTS.md
 
 ## El proyecto
-API REST de una clínica médica ("Vollmed") construida con Spring Boot 3.3.5 y Java 17.
+API REST de una clínica médica ("Vollmed") construida con Spring Boot 4.1.2 y Java 17.
 Es un solo módulo Maven. No hay CI, linter ni formateador configurados.
 
 ## Comandos
@@ -26,7 +26,7 @@ El esquema lo gestiona Flyway, así que ambas bases deben existir antes de ejecu
 - `application-production.properties` espera `DATASOURCE_URL/USERNAME/PASSWORD`,
   `VOLLMED_JWT_SECRET` y `WEBSOCKET_ALLOWED_ORIGINS`; exige TLS para MySQL y desactiva Swagger/OpenAPI.
 - El WebSocket no recibe el JWT en la URL: el frontend pide un ticket efímero a `/ws/ticket`.
-- Las migraciones están en `src/main/resources/db/migration`, versiones V1–V9 sin V5 (el hueco es
+- Las migraciones están en `src/main/resources/db/migration`, versiones V1–V10 sin V5 (el hueco es
   histórico, intencional): no renumerar; agregar la siguiente versión al final.
 
 ## Arquitectura
@@ -40,8 +40,17 @@ El esquema lo gestiona Flyway, así que ambas bases deben existir antes de ejecu
   se aplica con `@PreAuthorize` en los controllers.
 
 ## Convenciones (síguelas)
-- **Todos los nombres están en español**: clases, métodos, DTOs, tests y comentarios.
-  Ej.: `DTORegistroMedico`, `ValidacionMedicoActivo`, `TratadorDeErrores`. No introduzcas nombres en inglés.
+- **Nombres de código (regla ratificada)**: el **dominio** va en español
+  (`ReservaDeConsultas`, `NotificacionConsultaService`, `ReglasDeEnvio`, `EnvioEmail`) y la
+  **infraestructura** en inglés (`EmailGateway`, `EmailQueueProcessor`, `EmailProperties`).
+  Comentarios, DTOs y textos de interfaz en español.
+- **Shell (`desktop/`)**: la lógica pura va en `lib/<feature>-logica.js` (sin I/O, cubierta
+  con `node --test`); el proceso y los ficheros, en `lib/<feature>.js`. Los bloques nuevos de
+  `config.json` se añaden de forma **aditiva** (conservan secretos y bloques previos) y su
+  configuración viaja al jar como variables `VOLLMED_<FEATURE>_*`.
+- Todo ajuste operativo que el usuario final deba poder cambiar (servidor, credenciales,
+  remitente, horas) se expone en el bloque de su feature en `config.json` y se mapea en
+  `application-desktop.properties`; no se deja fijo dentro del jar.
 - Los DTOs son records de Java con prefijo `DTO`; un record por caso de uso (registro/respuesta/actualizar/listado).
 - Los borrados son lógicos: la entidad mantiene el flag `activo`, el controller llama a `desactivar*()` y devuelve 204.
 - Las reglas de validación van en los campos de los DTOs con anotaciones Jakarta; los errores los maneja
@@ -69,9 +78,15 @@ El esquema lo gestiona Flyway, así que ambas bases deben existir antes de ejecu
 - ⚠️ Pregunta antes: crear archivos nuevos, cambiar el formato de los datos guardados, añadir dependencias, frameworks o un paso de build.
 
 ## Verificación
-- No hay tests automáticos. Después de cada cambio, verifica con el MCP de Chrome
-DevTools: abre `index.html`, prueba la funcionalidad, revisa la consola y comprueba la
-vista móvil. 
+- Backend: `mvnw.cmd test`. Los 3 `@SpringBootTest` (`ApiApplicationTests`,
+  `ConsultaControllerTest`, `MedicoRepositoryTest`) necesitan MySQL; para la suite sin BD:
+  `mvnw.cmd test "-Dtest=!ApiApplicationTests,!ConsultaControllerTest,!MedicoRepositoryTest"`.
+  La integración real de la 003 (`EncoladoEmailIntegrationIT`) está desactivada por
+  defecto: se lanza con `-Dvollmed.it=true -Dtest=EncoladoEmailIntegrationIT` y MySQL.
+- Shell: `cd desktop; node --test`.
+- Frontend: no hay tests automáticos. Después de cada cambio visual, verifica con el MCP de
+  Chrome DevTools: abre `index.html`, prueba la funcionalidad, revisa la consola y comprueba
+  la vista móvil.
 
 ## Memoria
 - Al empezar, lee `MEMORY.md` para conocer el estado del proyecto y las decisiones

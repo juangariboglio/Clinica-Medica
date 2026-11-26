@@ -1,0 +1,33 @@
+﻿== Arranque sobre instalación limpia extraída del ZIP ==
+[2026-11-23T02:26:20.776Z] Arranque de la aplicacion (datos en C:\Users\juans\AppData\Local\Temp\opencode\t6-qa\instalacion-limpia\data).
+[2026-11-23T02:26:21.030Z] Puertos: web=65114, api=65115, mariadb=65116, redis=65117.
+[2026-11-23T02:26:24.706Z] Cache Redis activa en 127.0.0.1:65117.
+[2026-11-23T02:26:35.700Z] Servicios listos en 15.0 s. Interfaz: http://127.0.0.1:65114
+[2026-11-23T02:26:52.360Z] Arranque de la aplicacion (datos en C:\Users\juans\AppData\Local\Temp\opencode\t6-qa\instalacion-limpia\data).
+[2026-11-23T02:26:52.501Z] Puertos: web=51956, api=51957, mariadb=51958, redis=51959.
+
+== Migraciones Flyway aplicadas ==
+1	create-table-medico	1
+2	alter-table-medicos-add-telefonos	1
+3	alter-table-medicos-add-activo	1
+4	create-table-usuario	1
+6	create-table-paciente	1
+7	create-table-consultas	1
+8	alter-table-consultas-add-motivo	1
+9	add-roles-and-auditoria	1
+10	create-table-envios-email	1
+
+== Tablas ==
+auditoria
+consultas
+envios_email
+flyway_schema_history
+medico
+pacientes
+usuario
+
+== Contenido de data/ (primer nivel) ==
+logs
+mysql
+redis
+config.json

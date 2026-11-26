@@ -1,0 +1,46 @@
+Date: Sun, 22 Nov 2026 23:32:04 -0300 (ART)
+From: =?UTF-8?Q?Cl=C3=ADnica_Voll?= <avisos@clinica.es>
+To: ana@clinica.es
+Message-ID: <477459800.43.1795401124012@host.docker.internal>
+Subject: Cita confirmada: 28/11/2026 a las 09:00
+MIME-Version: 1.0
+Content-Type: multipart/mixed; 
+	boundary="----=_Part_40_273349864.1795401124010"
+
+------=_Part_40_273349864.1795401124010
+Content-Type: multipart/related; 
+	boundary="----=_Part_41_1545615023.1795401124010"
+
+------=_Part_41_1545615023.1795401124010
+Content-Type: multipart/alternative; 
+	boundary="----=_Part_42_596189443.1795401124012"
+
+------=_Part_42_596189443.1795401124012
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: quoted-printable
+
+Hola, Dra. Ana P=C3=A9rez:
+
+La cita ha quedado confirmada.
+
+Fecha: 28/11/2026 a las 09:00
+Especialidad: CARDIOLOGIA
+Paciente: Paciente Sin Correo
+Tel=C3=A9fono del paciente: 600000002
+Email del paciente: sin-arroba
+Cl=C3=ADnica: Cl=C3=ADnica Voll
+Direcci=C3=B3n: Calle Mayor 1, Madrid
+------=_Part_42_596189443.1795401124012
+Content-Type: text/html;charset=UTF-8
+Content-Transfer-Encoding: quoted-printable
+
+<p>Hola, Dra. Ana P=C3=A9rez:</p><p>La cita ha quedado confirmada.</p><ul><=
+li>Fecha: 28/11/2026 a las 09:00</li><li>Especialidad: CARDIOLOGIA</li><li>=
+Paciente: Paciente Sin Correo</li><li>Tel=C3=A9fono del paciente: 600000002=
+</li><li>Email del paciente: sin-arroba</li><li>Cl=C3=ADnica: Cl=C3=ADnica =
+Voll</li><li>Direcci=C3=B3n: Calle Mayor 1, Madrid</li></ul>
+------=_Part_42_596189443.1795401124012--
+
+------=_Part_41_1545615023.1795401124010--
+
+------=_Part_40_273349864.1795401124010--

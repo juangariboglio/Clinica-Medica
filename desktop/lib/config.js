@@ -2,6 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { emailPorDefecto, mezclarConfigEmail } = require('./email-logica');
 
 const CONFIG_VERSION = 1;
 
@@ -84,6 +85,9 @@ function createConfig() {
     redis: {
       password: randomSecret(32),
     },
+    // Correo (spec 003): desactivado hasta que se configure el servidor SMTP.
+    // Se edita a mano en data/config.json (ver README).
+    email: emailPorDefecto(),
   };
 }
 
@@ -112,9 +116,22 @@ function loadOrCreateConfig(paths) {
   // Config de una version anterior (v0.1.0): se ANADE redis.password sin
   // regenerar jwtSecret ni las claves de MariaDB (RF-9; funcion pura testeada
   // en test/cache-config.test.mjs).
+  let cambios = false;
   if (!config.redis || !config.redis.password) {
     const { mezclarConfig } = require('./cache-logica');
     config = mezclarConfig(config, randomSecret(32));
+    cambios = true;
+  }
+
+  // Config anterior a la spec 003: se ANADE el bloque email sin tocar secretos
+  // ni bloques existentes (funcion pura testeada en test/email-config.test.mjs).
+  const conEmail = mezclarConfigEmail(config);
+  if (JSON.stringify(conEmail) !== JSON.stringify(config)) {
+    config = conEmail;
+    cambios = true;
+  }
+
+  if (cambios) {
     saveConfig(paths, config);
   }
   return config;

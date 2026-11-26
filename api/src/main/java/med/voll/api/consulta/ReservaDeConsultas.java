@@ -3,6 +3,7 @@ package med.voll.api.consulta;
 import med.voll.api.consulta.validaciones.ValidadorDeConsultas;
 import med.voll.api.infra.cache.CacheGateway;
 import med.voll.api.infra.cache.ClavesCache;
+import med.voll.api.infra.email.NotificacionConsultaService;
 import med.voll.api.infra.errores.ValidacionException;
 import med.voll.api.medico.Medico;
 import med.voll.api.medico.MedicoRepository;
@@ -29,6 +30,7 @@ public class ReservaDeConsultas {
     //LISTA CON TODAS LAS VALIDACIONES YA GUARDADAS AUTOMATICAMENTE
     private final List<ValidadorDeConsultas> validadores;
     private final CacheGateway cache;
+    private final NotificacionConsultaService notificacion;
 
     @Value("${app.cache.ttl-segundos:600}")
     private long ttlSegundos = 600;
@@ -36,12 +38,13 @@ public class ReservaDeConsultas {
     // Inyeccion por constructor para que el service sea testeable sin Spring
     public ReservaDeConsultas(MedicoRepository medicoRepository, PacienteRepository pacienteRepository,
                               ConsultaRepository consultaRepository, List<ValidadorDeConsultas> validadores,
-                              CacheGateway cache) {
+                              CacheGateway cache, NotificacionConsultaService notificacion) {
         this.medicoRepository = medicoRepository;
         this.pacienteRepository = pacienteRepository;
         this.consultaRepository = consultaRepository;
         this.validadores = validadores;
         this.cache = cache;
+        this.notificacion = notificacion;
     }
 
     //ACA SE EJECUTAN LAS REGLAS DE NEGOCIO
@@ -65,6 +68,9 @@ public class ReservaDeConsultas {
         var paciente=pacienteRepository.findById(datos.idPaciente()).get();//BUSCAMOS EL ID DEL PACIENTE DE ESTA FORMA
         var consulta=new Consulta(null,medico,paciente,datos.fecha(),null);
         consultaRepository.save(consulta);
+        // Solo escribe filas en la cola, dentro de la misma transacción: el envío
+        // real ocurre después y no bloquea la respuesta (RF-6, RNF).
+        notificacion.notificarAgendamiento(consulta);
         //la agenda cambio: ninguna copia de disponibilidad sigue vigente (RF-2)
         cache.invalidarPrefijo(PREFIJO_DISPONIBILIDAD);
         return new DTODetalleConsulta(consulta);
@@ -107,6 +113,8 @@ public class ReservaDeConsultas {
         validadores.forEach(v-> v.validar(datos));
         var consulta = consultaRepository.getReferenceById(datos.idConsulta());
         consulta.cancelar(datos.motivo());
+        // Descarta avisos pendientes y encola la cancelación (RF-14).
+        notificacion.notificarCancelacion(consulta);
         //el horario queda libre: ninguna copia de disponibilidad sigue vigente (RF-2)
         cache.invalidarPrefijo(PREFIJO_DISPONIBILIDAD);
     }

@@ -27,6 +27,7 @@ Aplicación web para la gestión de una clínica médica. Combina una **API REST
 - **Spring Security 7** con autenticación **JWT** (`java-jwt 4.6.1`)
 - **MySQL 8** y **Flyway** para migraciones
 - **Springdoc OpenAPI 3.1.1** para la documentación interactiva
+- **Spring Mail (Jakarta Mail)** para los avisos por correo de las consultas
 - **WebSocket** para avisar de cambios en la agenda
 - **Lombok**, **Maven** y pruebas con **JUnit 5** y **Spring Security Test**
 
@@ -47,6 +48,8 @@ Aplicación web para la gestión de una clínica médica. Combina una **API REST
 - Asignación automática de un médico disponible cuando no se indica uno.
 - Manejo estructurado de errores y respuestas de validación.
 - Autenticación y autorización mediante JWT con roles `ROLE_ADMIN` y `ROLE_RECEPCION`.
+- Avisos por email al agendar, al cancelar y un recordatorio el día anterior, con cola local,
+  reintentos sin límite y cifrado TLS obligatorio.
 - Auditoría de altas, cambios, bajas, reservas y cancelaciones.
 - Documentación de la API con Swagger UI (desactivada en producción).
 
@@ -104,6 +107,26 @@ Flyway crea y actualiza el esquema automáticamente al arrancar.
 En producción existe el perfil `production`, que utiliza `DATASOURCE_URL`, `DATASOURCE_USERNAME`, `DATASOURCE_PASSWORD`, `VOLLMED_JWT_SECRET` y `WEBSOCKET_ALLOWED_ORIGINS`; además exige TLS para MySQL, desactiva Swagger/OpenAPI y no acepta el secreto JWT de desarrollo.
 
 El login limita los intentos fallidos por IP: 10 intentos cada 15 minutos y bloqueo de 15 minutos. Se puede ajustar con `seguridad.login.max-intentos`, `seguridad.login.minutos-ventana` y `seguridad.login.minutos-bloqueo`.
+
+### Correo (avisos de consultas)
+
+Los avisos salen contra un servidor SMTP configurado por la clínica. En desarrollo está
+desactivado (`app.email.enabled=false`); si falta el servidor, el remitente o la
+configuración, la cita se guarda igual y los avisos quedan pendientes en la tabla
+`envios_email` hasta que se corrijan.
+
+| Propiedad | Descripción | Valor por defecto |
+| --- | --- | --- |
+| `app.email.enabled` | Activa el envío real | `false` |
+| `app.email.host` / `app.email.puerto` | Servidor SMTP | vacío / `587` |
+| `app.email.usuario` / `app.email.password` | Credenciales, solo si el servidor las exige | vacío |
+| `app.email.cifrado` | `STARTTLS` o `SSL` (nunca texto plano) | `STARTTLS` |
+| `app.email.remitente.nombre` / `.direccion` | Remitente de los avisos | vacío |
+| `app.email.clinica.nombre` / `.direccion` | Datos que aparecen en el correo (opcionales) | vacío |
+| `app.email.hora-recordatorio` | Hora local (`HH:mm`, 24 h) del día anterior a la cita | `18:00` |
+
+En la versión portable estos valores se editan en el bloque `email` de `data/config.json` y
+el shell los pasa al jar como `VOLLMED_EMAIL_*` (ver [`desktop/README.md`](desktop/README.md)).
 
 ### Roles y auditoría
 
@@ -191,6 +214,8 @@ La suite cubre servicios, hooks, utilidades, componentes y maquetación (140 pru
 - **Guía de usuario**: [`api/docs/guia-usuario.md`](api/docs/guia-usuario.md)
 - **Especificación de la interfaz**: [`api/specs/001-front-end/spec.md`](api/specs/001-front-end/spec.md)
 - **Plan de implementación**: [`api/specs/001-front-end/plan.md`](api/specs/001-front-end/plan.md)
+- **Spec de avisos por email**: [`api/specs/003-emails/spec.md`](api/specs/003-emails/spec.md)
+- **App portable y correo**: [`desktop/README.md`](desktop/README.md)
 
 ## Datos de ejemplo
 
@@ -210,6 +235,7 @@ Son credenciales de ejemplo para desarrollo; no deben utilizarse en producción.
 - Un paciente no puede tener más de una consulta el mismo día.
 - El médico no puede tener dos consultas en el mismo horario.
 - Si no se indica médico, se asigna uno disponible automáticamente.
+- Recordatorio por email el día anterior a la cita a las 18:00 (hora configurable).
 
 ## Licencia
 
