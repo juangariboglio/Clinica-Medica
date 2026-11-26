@@ -5,11 +5,11 @@ const { execSync } = require('node:child_process');
 const assert = require('node:assert');
 
 describe('ESLint and Prettier configuration', () => {
-  it('should have .eslintrc.cjs and .prettierrc files', () => {
+  it('should have eslint.config.js and .prettierrc files', () => {
     const frontendDir = join(process.cwd(), 'frontend');
-    const eslintPath = join(frontendDir, '.eslintrc.cjs');
+    const eslintPath = join(frontendDir, 'eslint.config.js');
     const prettierPath = join(frontendDir, '.prettierrc');
-    assert.strictEqual(existsSync(eslintPath), true, '.eslintrc.cjs should exist');
+    assert.strictEqual(existsSync(eslintPath), true, 'eslint.config.js should exist');
     assert.strictEqual(existsSync(prettierPath), true, '.prettierrc should exist');
   });
 
