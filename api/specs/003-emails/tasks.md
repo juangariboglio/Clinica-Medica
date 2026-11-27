@@ -132,3 +132,12 @@ la orden explícita del usuario.
   Versión 0.2.0 en `desktop/package.json`, commit, tag `v0.2.0` empujado explícito,
   verificar el run de CI y el ZIP de la release, QA del ZIP de CI, `MEMORY.md`.
   **Cubre los criterios de finalización (release).**
+
+  **Estado 2026-11-26 (en curso)**: versión 0.2.0 en `desktop/package.json` y
+  `package-lock.json`; commit `feat(email): avisos por SMTP local de las consultas (spec 003)`
+  rebasado sobre `main`; tag `v0.2.0` empujado. Primer run de CI falló en el test de ESLint
+  por la subida de Dependabot a ESLint 10 (ya no lee `.eslintrc.cjs`); corregido en
+  `fix(frontend): migrar ESLint a flat config para v10` (`eslint.config.js` + `@eslint/js` y
+  `globals`) y tag recolocado. Suites locales: **146** JUnit con 4 omitidas, **38/38**
+  desktop y **144/144** frontend. CI `release-desktop` en curso; pendiente verificar el ZIP
+  publicado y su QA en carpeta limpia.
