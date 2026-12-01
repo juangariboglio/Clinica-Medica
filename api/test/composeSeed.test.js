@@ -79,6 +79,19 @@ describe('T18 - servicio seed', () => {
     assert.match(seed, /exit 0/, 'termina con exito sin crear usuarios');
   });
 
+  it('entrega el script como lista de un elemento para que sh -c no lo divida', () => {
+    assert.match(
+      seed,
+      /command:\s*\n\s*-\s*\|/,
+      'command debe ser una lista con el script completo'
+    );
+    assert.doesNotMatch(
+      seed,
+      /command:\s*\|/,
+      'un command escalar multilinea se divide por espacios y sh -c solo recibe "set"'
+    );
+  });
+
   it('inserta un unico ROLE_ADMIN solo si el login no existe', () => {
     assert.match(seed, /mysql\s/, 'usa el cliente de MySQL');
     assert.match(seed, /INSERT\s+INTO\s+usuario/i, 'inserta en usuario');

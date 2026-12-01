@@ -113,18 +113,22 @@ services:
     networks:
       - vollmed_internal
     entrypoint: ["/bin/sh", "-c"]
-    command: |
-      set -eu
-      if [ -z "$${SEED_LOGIN}" ] || [ -z "$${SEED_PASSWORD_HASH}" ]; then
-        echo "seed: faltan SEED_LOGIN o SEED_PASSWORD_HASH; no se crea ningun usuario."
-        exit 0
-      fi
-      mysql --host=db --port="$${DB_PORT}" --user=root --database="$${MYSQL_DATABASE}" --execute="
-        INSERT INTO usuario (login, clave, rol)
-        SELECT '$${SEED_LOGIN}', '$${SEED_PASSWORD_HASH}', 'ROLE_ADMIN'
-        FROM DUAL
-        WHERE NOT EXISTS (SELECT 1 FROM usuario WHERE login = '$${SEED_LOGIN}');
-      "
+    # Lista de un solo elemento: si se usa un escalar multilinea, Compose lo
+    # divide por espacios y `sh -c` solo recibe "set" (el usuario demo nunca se
+    # inserta). Con la lista, el script llega completo.
+    command:
+      - |
+        set -eu
+        if [ -z "$${SEED_LOGIN}" ] || [ -z "$${SEED_PASSWORD_HASH}" ]; then
+          echo "seed: faltan SEED_LOGIN o SEED_PASSWORD_HASH; no se crea ningun usuario."
+          exit 0
+        fi
+        mysql --host=db --port="$${DB_PORT}" --user=root --database="$${MYSQL_DATABASE}" --execute="
+          INSERT INTO usuario (login, clave, rol)
+          SELECT '$${SEED_LOGIN}', '$${SEED_PASSWORD_HASH}', 'ROLE_ADMIN'
+          FROM DUAL
+          WHERE NOT EXISTS (SELECT 1 FROM usuario WHERE login = '$${SEED_LOGIN}');
+        "
 
   web:
     build: ./api/frontend
