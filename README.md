@@ -13,6 +13,7 @@ Aplicación web para la gestión de una clínica médica. Combina una **API REST
 - [Configuración](#configuración)
 - [Ejecución](#ejecución)
 - [Pruebas](#pruebas)
+- [Docker Compose](#docker-compose)
 - [Documentación](#documentación)
 - [Datos de ejemplo](#datos-de-ejemplo)
 - [Reglas de negocio](#reglas-de-negocio)
@@ -225,6 +226,132 @@ Para probar la interfaz en un entorno local se incluye el usuario de demostraci�
 - **Contraseña**: `Vollmed2026!`
 
 Son credenciales de ejemplo para desarrollo; no deben utilizarse en producción.
+
+## Docker Compose
+
+Entorno reproducible para ejecución local o un servidor único. Levanta MySQL,
+Redis, la API y el frontend sin instalar Java ni Node en el host. **No incluye**
+la aplicación de escritorio portable: esa se sigue distribuyendo por su ZIP (ver
+[`desktop/README.md`](desktop/README.md)).
+
+### Requisitos
+
+- **Docker Engine 24+** o **Docker Desktop** con WSL2 en Windows.
+- **Docker Compose v2**: comprueba con `docker compose version`.
+- 4 GB de RAM libres recomendados para construir las imágenes.
+
+### Variables de entorno
+
+1. Copia la plantilla y completa las **8 variables obligatorias**:
+   `MYSQL_ROOT_PASSWORD`, `MYSQL_DATABASE`, `MYSQL_USER`, `MYSQL_PASSWORD`,
+   `VOLLMED_DB_USERNAME`, `VOLLMED_DB_PASSWORD`, `VOLLMED_JWT_SECRET` y
+   `REDIS_PASSWORD`.
+
+   ```bash
+   cp .env.example .env
+   ```
+
+2. Restringe los permisos del archivo con las credenciales:
+
+   ```bash
+   chmod 600 .env
+   ```
+
+   El `.env` **no se versiona**; solo se publica `.env.example`, sin valores.
+
+3. Opcionalmente ajusta los puertos: `WEB_PORT=8080`, `API_PORT=8080`,
+   `DB_PORT=3306` y `REDIS_PORT=6379`, y la zona horaria con `TZ=UTC`.
+
+Si falta una variable obligatoria, `docker compose` aborta antes de crear
+contenedores y nombra la variable que falta.
+
+### Arranque
+
+```bash
+docker compose up -d --build
+docker compose ps
+```
+
+`db` y `redis` esperan a estar `healthy`, la API aplica Flyway antes de abrir el
+puerto y `web` espera a que la API esté sana. La aplicación queda en
+`http://127.0.0.1:8080`.
+
+| Variable | Por defecto | Visibilidad |
+|---|---:|---|
+| `WEB_PORT` | 8080 | Publicado en `127.0.0.1` |
+| `API_PORT` | 8080 | Solo red interna |
+| `DB_PORT` | 3306 | Solo red interna |
+| `REDIS_PORT` | 6379 | Solo red interna |
+
+Solo `web` publica un puerto en el host; `api`, `db`, `redis` y `seed` hablan
+por la red interna de Compose.
+
+### Perfil `demo` en Docker
+
+El entorno Docker de la spec 004 puede crear un administrador de demostración
+sin credenciales por defecto. Define `SEED_LOGIN` y `SEED_PASSWORD_HASH` en
+`.env` y levanta el perfil `demo`:
+
+```bash
+docker compose --profile demo up -d
+```
+
+El servicio `seed` espera a que MySQL y la API estén sanos, inserta el usuario
+con `ROLE_ADMIN` solo si el login no existe y termina. Sin `--profile demo` o
+sin esas dos variables no crea ningún usuario.
+
+Genera el hash bcrypt con `htpasswd`:
+
+```bash
+htpasswd -bnBC 10 "" 'TuClave' | tr -d ':\n'
+```
+
+Cada `$` del hash debe escaparse como `$$` al escribirlo en `.env`
+(por ejemplo `$$2y$$05$$...`), porque Docker Compose usa `$` para interpolar
+variables.
+
+### Imágenes y etiquetas
+
+El compose construye `vollmed/api:0.3.0` y `vollmed/web:0.3.0`. Además de la
+versión, el QA usa la etiqueta fija `estable` (nunca `latest`):
+
+```bash
+docker compose build
+docker tag vollmed/api:0.3.0 vollmed/api:estable
+docker tag vollmed/web:0.3.0 vollmed/web:estable
+```
+
+### Puerto ocupado
+
+Solo `web` publica un puerto en el host, en `127.0.0.1:${WEB_PORT:-8080}`. Si
+ese puerto ya está ocupado, Docker detiene el arranque del contenedor `web`
+con un error del tipo `Bind for 127.0.0.1:8080 failed: port is already
+allocated`. Cambia `WEB_PORT` en `.env` y vuelve a ejecutar `docker compose up`.
+
+### Persistencia y bajas
+
+- `docker compose down` detiene los contenedores y **conserva** los datos:
+  MySQL en el volumen `vollmed_mysql_data` y los datos de la API en
+  `vollmed_api_data`.
+- `docker compose down -v` **destruye** esos volúmenes y con ellos todos los
+  datos. Es una acción irreversible: úsala solo cuando quieras empezar de cero.
+- Redis no usa volumen ni persiste datos.
+
+### Diagnóstico y reintentos
+
+```bash
+docker compose ps
+docker compose logs -f api
+docker compose logs db
+curl http://127.0.0.1:8080/actuator/health
+```
+
+El contenedor `api` usa `restart: on-failure:3`: tras el primer fallo hace
+**3 reintentos**, es decir, hasta **4 arranques**. Si Flyway o la conexión con
+MySQL fallan de forma persistente, el contenedor termina y el operador debe
+revisar los logs e intervenir. `docker compose restart api` reinicia el
+contador de reintentos. `/actuator/health` solo responde `UP` cuando Flyway ya
+terminó y la base está disponible.
 
 ## Reglas de negocio
 

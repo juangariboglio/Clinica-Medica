@@ -5,6 +5,13 @@ Spring Boot y el frontend, sin necesidad de tener Java, Node ni MySQL instalados
 distribuye como un **ZIP** que se descomprime en cualquier carpeta y se ejecuta con
 doble clic.
 
+## Docker y la versión portable
+
+El entorno Docker de la spec 004 (en la raíz del repositorio) **no incluye** esta
+aplicación de escritorio. El canal de escritorio **sigue siendo el ZIP** con su
+MariaDB y Redis portables; Docker solo levanta la API, el frontend, MySQL y Redis
+para un servidor único.
+
 ## Contenido del ZIP
 
 Al descomprimir `ClinicaMedicaVollmed-<versión>-win-x64.zip` (los archivos van en la raíz
@@ -36,7 +43,7 @@ nunca los del sistema.
 ## Cómo compilar el ZIP desde cero
 
 ```powershell
-# 1. Compilar la API (genera api/target/api-0.0.1-SNAPSHOT.jar)
+# 1. Compilar la API (genera api/target/api-0.3.0.jar)
 cd api
 .\mvnw.cmd package -DskipTests
 
@@ -214,15 +221,16 @@ probar, sin publicar nada).
 Para cortar una versión:
 
 ```powershell
-# 1. Subir la versión en desktop/package.json (edítala a mano, p. ej. 0.2.0)
+# 1. Subir la versión en desktop/package.json y api/pom.xml (p. ej. 0.3.0)
 # 2. Commit de los cambios
 cd "C:\ruta\al\repo"
 git add .
-git commit -m "chore(desktop): versión 0.2.0"
+git commit -m "chore(release): versión 0.3.0"
 
 # 3. Etiquetar y publicar el tag
-git tag v0.2.0
-git push origin main --follow-tags
+git tag v0.3.0
+git push origin main
+git push origin v0.3.0
 ```
 
 El workflow hace: compilar la API (`mvnw package -DskipTests`) → tests del frontend

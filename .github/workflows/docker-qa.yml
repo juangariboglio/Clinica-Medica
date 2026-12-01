@@ -1,0 +1,258 @@
+# QA manual del entorno Docker (spec 004, T22).
+#
+# Se ejecuta a mano (Actions > docker-qa > Run workflow) en un runner con
+# Docker. Levanta el Compose con el perfil demo, comprueba Flyway, login,
+# persistencia tras `down`/`up`, borrado con `down -v`, puertos, permisos y
+# etiquetas, y publica el informe como artifact. No publica imagenes ni usa
+# secretos del repositorio.
+
+name: docker-qa
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-qa-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      WEB_PORT: 8080
+      API_PORT: 8080
+      DB_PORT: 3306
+      REDIS_PORT: 6379
+      MYSQL_ROOT_PASSWORD: qa-root
+      MYSQL_DATABASE: vollmed_api
+      MYSQL_USER: vollmed
+      MYSQL_PASSWORD: qa-user
+      VOLLMED_DB_USERNAME: vollmed
+      VOLLMED_DB_PASSWORD: qa-user
+      VOLLMED_JWT_SECRET: qa-secret-ficticio-solo-para-docker-qa
+      REDIS_PASSWORD: qa-redis
+      TZ: UTC
+      SEED_LOGIN: demo
+      CLAVE_DEMO: ClaveDemo123
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Crear .env y hash del usuario demo
+        run: |
+          set -euo pipefail
+          cat > .env <<EOF
+          MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
+          MYSQL_DATABASE=${MYSQL_DATABASE}
+          MYSQL_USER=${MYSQL_USER}
+          MYSQL_PASSWORD=${MYSQL_PASSWORD}
+          VOLLMED_DB_USERNAME=${VOLLMED_DB_USERNAME}
+          VOLLMED_DB_PASSWORD=${VOLLMED_DB_PASSWORD}
+          VOLLMED_JWT_SECRET=${VOLLMED_JWT_SECRET}
+          REDIS_PASSWORD=${REDIS_PASSWORD}
+          WEB_PORT=${WEB_PORT}
+          API_PORT=${API_PORT}
+          DB_PORT=${DB_PORT}
+          REDIS_PORT=${REDIS_PORT}
+          TZ=${TZ}
+          EOF
+          chmod 600 .env
+
+          # Hash bcrypt para el usuario demo; se pasa por entorno para no
+          # depender del escape de "$" en el .env.
+          HASH=$(docker run --rm httpd:2.4-alpine \
+            htpasswd -bnBC 10 "" "$CLAVE_DEMO" | tr -d ':\n')
+          echo "SEED_PASSWORD_HASH=$HASH" >> "$GITHUB_ENV"
+
+      - name: Ejecutar el QA
+        run: |
+          set -uo pipefail
+          INFORME=qa-docker-evidencia.md
+          FALLOS=0
+          : > "$INFORME"
+
+          ok() { echo "- [x] $1" >> "$INFORME"; }
+          ko() { echo "- [ ] **FALLO:** $1" >> "$INFORME"; FALLOS=$((FALLOS + 1)); }
+          seccion() { echo "" >> "$INFORME"; echo "### $1" >> "$INFORME"; }
+
+          esperar_saludable() {
+            local servicio="$1" id estado
+            for _ in $(seq 1 90); do
+              id=$(docker compose ps -q "$servicio" 2>/dev/null || true)
+              if [ -n "$id" ]; then
+                estado=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$id" 2>/dev/null || true)
+                if [ "$estado" = "healthy" ] || [ "$estado" = "running" ]; then
+                  echo "$servicio: $estado"
+                  return 0
+                fi
+              fi
+              sleep 5
+            done
+            echo "ERROR: $servicio no llego a healthy" >&2
+            return 1
+          }
+
+          echo "# Evidencia del QA de Docker — T22" >> "$INFORME"
+          echo "" >> "$INFORME"
+          echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >> "$INFORME"
+
+          seccion "1. Validacion del compose"
+          if docker compose config -q; then ok "docker compose config -q"; else ko "docker compose config -q"; fi
+
+          seccion "2. Arranque con perfil demo"
+          if DOCKER_DEFAULT_PLATFORM=linux/amd64 docker compose build; then
+            ok "docker compose build con DOCKER_DEFAULT_PLATFORM=linux/amd64"
+          else
+            ko "docker compose build con DOCKER_DEFAULT_PLATFORM=linux/amd64"
+          fi
+          if SEED_LOGIN="$SEED_LOGIN" SEED_PASSWORD_HASH="$SEED_PASSWORD_HASH" \
+            docker compose --profile demo up -d; then
+            ok "docker compose --profile demo up -d"
+          else
+            ko "docker compose --profile demo up -d"
+          fi
+          docker compose ps >> "$INFORME" 2>&1 || true
+
+          if esperar_saludable api; then ok "api healthy"; else ko "api healthy"; fi
+
+          SEED_ID=""
+          for _ in $(seq 1 60); do
+            SEED_ID=$(docker compose ps -a -q seed 2>/dev/null || true)
+            [ -n "$SEED_ID" ] && break
+            sleep 2
+          done
+          if [ -n "$SEED_ID" ]; then
+            docker wait "$SEED_ID" >/dev/null || true
+            docker compose logs --no-color seed >> "$INFORME" 2>&1 || true
+            ok "seed termino"
+          else
+            ko "el servicio seed no se creo"
+          fi
+
+          seccion "3. Flyway"
+          FLYWAY=$(docker compose exec -T db mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N -B "$MYSQL_DATABASE" \
+            -e "SELECT CONCAT(version, ':', success) FROM flyway_schema_history ORDER BY installed_rank;" 2>&1 || true)
+          echo '```text' >> "$INFORME"
+          echo "$FLYWAY" >> "$INFORME"
+          echo '```' >> "$INFORME"
+          EXITOSAS=$(echo "$FLYWAY" | grep -c ':1$' || true)
+          if [ "$EXITOSAS" -eq 9 ] && echo "$FLYWAY" | grep -q '^10:1$'; then
+            ok "Flyway aplico V1-V10 (9 migraciones, todas success=1)"
+          else
+            ko "Flyway inesperado (esperadas 9 migraciones success=1, incluida V10)"
+          fi
+
+          seccion "4. Login demo y health"
+          CODIGO=$(curl -sS -o login.json -w '%{http_code}' -X POST \
+            "http://127.0.0.1:${WEB_PORT}/api/login" \
+            -H 'Content-Type: application/json' \
+            -d "{\"login\":\"${SEED_LOGIN}\",\"clave\":\"${CLAVE_DEMO}\"}" || true)
+          if [ "$CODIGO" = "200" ] && jq -e '.jwtToken | length > 20' login.json >/dev/null 2>&1; then
+            ok "POST /api/login devolvio 200 con JWT (usuario demo ROLE_ADMIN)"
+          else
+            ko "login demo fallo (HTTP $CODIGO)"
+          fi
+          rm -f login.json
+
+          HEALTH=$(docker compose exec -T api wget -qO- http://127.0.0.1:8080/actuator/health 2>&1 || true)
+          echo '```json' >> "$INFORME"
+          echo "$HEALTH" >> "$INFORME"
+          echo '```' >> "$INFORME"
+          if echo "$HEALTH" | grep -q '"status":"UP"'; then ok "actuator/health = UP"; else ko "actuator/health no esta UP"; fi
+
+          WS=$(curl -s -o /dev/null -w '%{http_code}' \
+            -H 'Connection: Upgrade' -H 'Upgrade: websocket' \
+            -H 'Sec-WebSocket-Version: 13' -H 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==' \
+            "http://127.0.0.1:${WEB_PORT}/ws" || true)
+          if [ "$WS" != "404" ] && [ "$WS" != "000" ]; then
+            ok "la ruta /ws existe (HTTP $WS sin ticket)"
+          else
+            ko "la ruta /ws no responde (HTTP $WS)"
+          fi
+
+          seccion "5. Persistencia tras down + up"
+          docker compose exec -T db mysql -uroot -p"$MYSQL_ROOT_PASSWORD" "$MYSQL_DATABASE" -e \
+            "CREATE TABLE IF NOT EXISTS qa_persistencia (id INT PRIMARY KEY, marca VARCHAR(50)); INSERT INTO qa_persistencia VALUES (1, 'sobrevive');" >/dev/null 2>&1 || true
+          docker compose --profile demo down >> "$INFORME" 2>&1 || true
+          docker compose up -d >> "$INFORME" 2>&1 || true
+          esperar_saludable api || true
+          PERSISTE=$(docker compose exec -T db mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N -B "$MYSQL_DATABASE" \
+            -e "SELECT COUNT(*) FROM qa_persistencia WHERE marca='sobrevive';" 2>/dev/null | tr -d '[:space:]' || true)
+          if [ "$PERSISTE" = "1" ]; then
+            ok "el dato de prueba sobrevive a down + up (volumen conservado)"
+          else
+            ko "el dato no sobrevivio a down + up (conteo: $PERSISTE)"
+          fi
+
+          seccion "6. Borrado total con down -v"
+          docker compose --profile demo down -v >> "$INFORME" 2>&1 || true
+          docker compose up -d >> "$INFORME" 2>&1 || true
+          esperar_saludable api || true
+          TABLA=$(docker compose exec -T db mysql -uroot -p"$MYSQL_ROOT_PASSWORD" -N -B \
+            -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema='$MYSQL_DATABASE' AND table_name='qa_persistencia';" 2>/dev/null | tr -d '[:space:]' || true)
+          if [ "$TABLA" = "0" ]; then
+            ok "down -v borro la tabla de prueba (volumen destruido)"
+          else
+            ko "down -v no borro la tabla de prueba (conteo: $TABLA)"
+          fi
+
+          seccion "7. Puertos"
+          docker compose ps >> "$INFORME" 2>&1 || true
+          WEB_PUB=$(docker compose port web 8080 2>/dev/null || true)
+          echo "web 8080 -> $WEB_PUB" >> "$INFORME"
+          if echo "$WEB_PUB" | grep -q '^127\.0\.0\.1:'; then ok "solo web publica en 127.0.0.1"; else ko "web no publica en 127.0.0.1"; fi
+          for servicio in api db redis; do
+            PUB=$(docker compose port "$servicio" 2>/dev/null || true)
+            if [ -z "$PUB" ]; then ok "$servicio sin puerto publicado"; else ko "$servicio publica $PUB"; fi
+          done
+
+          seccion "8. Permisos y secretos"
+          PERM=$(stat -c '%a' .env || true)
+          if [ "$PERM" = "600" ]; then ok ".env con permisos 0600"; else ko ".env con permisos $PERM"; fi
+          if git check-ignore -q .env; then ok ".env ignorado por Git"; else ko ".env no esta ignorado"; fi
+          if [ -z "$(git ls-files -- .env)" ]; then ok ".env no versionado"; else ko ".env versionado"; fi
+
+          seccion "9. Etiquetas"
+          docker tag vollmed/api:0.3.0 vollmed/api:estable
+          docker tag vollmed/web:0.3.0 vollmed/web:estable
+          TAGS=$(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep '^vollmed/' | sort || true)
+          echo '```text' >> "$INFORME"
+          echo "$TAGS" >> "$INFORME"
+          echo '```' >> "$INFORME"
+          for etiqueta in vollmed/api:0.3.0 vollmed/api:estable vollmed/web:0.3.0 vollmed/web:estable; do
+            if echo "$TAGS" | grep -qx "$etiqueta"; then ok "imagen $etiqueta"; else ko "falta la imagen $etiqueta"; fi
+          done
+          if echo "$TAGS" | grep -q ':latest$'; then ko "hay una etiqueta latest"; else ok "sin etiquetas latest"; fi
+
+          seccion "10. Resultado"
+          echo "" >> "$INFORME"
+          echo "Fallos: $FALLOS" >> "$INFORME"
+          {
+            echo "## QA de Docker (T22)"
+            echo ""
+            echo "Fallos: $FALLOS"
+            echo ""
+            cat "$INFORME"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$FALLOS" -ne 0 ]; then
+            echo "QA con $FALLOS fallo(s)." >&2
+            exit 1
+          fi
+
+      - name: Subir la evidencia
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: qa-docker-evidencia
+          path: qa-docker-evidencia.md
+          retention-days: 30
+
+      - name: Limpiar
+        if: always()
+        run: docker compose --profile demo down -v || true

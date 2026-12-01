@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>med.voll</groupId>
 	<artifactId>api</artifactId>
-	<version>0.0.1-SNAPSHOT</version>
+	<version>0.3.0</version>
 	<name>api</name>
 	<description>API Rest para una clinica medica (Nombre de la clinica voll)</description>
 	<url/>
@@ -134,6 +134,13 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-mail</artifactId>
 		</dependency>
+		<!-- Monitoreo (spec 004). EXCEPCION a la constitucion punto 1 (sin
+		     dependencias extra): la spec 004 manda introducir Actuator y queda
+		     registrada en docs/constitution.md. Version gestionada por el BOM. -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-actuator</artifactId>
+		</dependency>
 
 
 	</dependencies>
@@ -151,6 +158,13 @@
 						</exclude>
 					</excludes>
 				</configuration>
+				<executions>
+					<execution>
+						<goals>
+							<goal>build-info</goal>
+						</goals>
+					</execution>
+				</executions>
 			</plugin>
 		</plugins>
 	</build>

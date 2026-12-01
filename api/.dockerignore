@@ -1,0 +1,15 @@
+# Contexto de build = api/ (spec 004, T14). La imagen solo necesita pom.xml y
+# src/; todo lo demas queda fuera para que el contexto sea pequeno y sin
+# secretos (RNF-5, RNF-6).
+
+target/
+frontend/node_modules/
+frontend/dist/
+specs/
+.env
+.env.*
+.git/
+.gitignore
+opencode.json
+pctx.json
+*.log

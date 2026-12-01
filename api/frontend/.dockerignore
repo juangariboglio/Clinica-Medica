@@ -1,0 +1,9 @@
+# Contexto de build = api/frontend (spec 004, T15). La imagen compila la SPA y
+# no necesita dependencias locales, artefactos previos ni entorno (RNF-5, 6).
+
+node_modules/
+dist/
+.env
+.env.*
+.git/
+*.log

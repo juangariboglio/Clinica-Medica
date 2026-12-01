@@ -38,7 +38,7 @@ function getPaths({ isPackaged }) {
       : null,
     jarFile: isPackaged
       ? path.join(resourcesDir, 'api', 'api.jar')
-      : path.join(desktopDir, '..', 'api', 'target', 'api-0.0.1-SNAPSHOT.jar'),
+      : path.join(desktopDir, '..', 'api', 'target', 'api-0.3.0.jar'),
     distDir: isPackaged
       ? path.join(resourcesDir, 'frontend', 'dist')
       : path.join(desktopDir, '..', 'api', 'frontend', 'dist'),
