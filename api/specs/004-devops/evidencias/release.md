@@ -4,10 +4,15 @@ Fecha: 2026-12-01
 Spec: `specs/004-devops/spec.md` (RF-24 · §8)
 Tarea: T23 de `tasks.md`
 
-Estado: **versión preparada, publicación pendiente**. La versión `0.3.0` quedó
-sincronizada en el código, pero **no se hizo commit, tag ni release**: este
-trabajo no tiene autorización de push. El ZIP portable y la Release de GitHub se
-generan cuando se publique el tag `v0.3.0` (workflow `release-desktop.yml`).
+Estado: **PUBLICADA**. La release `v0.3.0` existe en GitHub con el ZIP portable
+y el QA del entorno Docker está documentado y ejecutado.
+
+- Release: [v0.3.0](https://github.com/juangariboglio/Clinica-Medica/releases/tag/v0.3.0)
+- Tag: `v0.3.0` sobre el merge `fa7ec480c8869dfe9d8a9dcdbb0986827320de4b`.
+- Asset: `ClinicaMedicaVollmed-0.3.0-win-x64.zip` (349 730 689 bytes), estado `uploaded`.
+- Run de la release portable: [46724059565](https://github.com/juangariboglio/Clinica-Medica/actions/runs/46724059565) — **success**.
+- CI del PR de la spec: [46723586132](https://github.com/juangariboglio/Clinica-Medica/actions/runs/46723586132) — **success** (4 checks).
+- QA de Docker: [46730776889](https://github.com/juangariboglio/Clinica-Medica/actions/runs/46730776889) — **success**, 0 fallos.
 
 ## 1. Versión sincronizada
 
@@ -19,54 +24,47 @@ generan cuando se publique el tag `v0.3.0` (workflow `release-desktop.yml`).
 | `docker-compose.yml` (`vollmed/api`) | `0.3.0` | `0.3.0` |
 | `docker-compose.yml` (`vollmed/web`) | `0.3.0` | `0.3.0` |
 
-El jar que compila el backend pasa a ser `api/target/api-0.3.0.jar`; por eso se
-actualizaron las referencias del escritorio (`desktop/scripts/prepare.js` y
-`desktop/lib/config.js`) y la guía de `desktop/README.md`.
+El jar del backend es `api/target/api-0.3.0.jar`; se actualizaron las referencias
+del escritorio (`desktop/scripts/prepare.js`, `desktop/lib/config.js`) y la guía
+de `desktop/README.md`. Las imágenes conservan además la etiqueta fija `estable`
+(RF-23), aplicada por el job `docker` y por el workflow `docker-qa`.
 
-Las imágenes conservan además la etiqueta fija `estable` (RF-23), que el job
-`docker` aplica en CI.
+## 2. Publicación realizada
 
-## 2. Canal de publicación
+1. PR [#28](https://github.com/juangariboglio/Clinica-Medica/pull/28) con toda la
+   spec 004; los 4 checks (`backend`, `frontend`, `desktop`, `docker`) en verde.
+2. PR [#29](https://github.com/juangariboglio/Clinica-Medica/pull/29) con el fix
+   del `seed` demo detectado por el QA; los 4 checks en verde.
+3. Merge en `main` (`fa7ec48`), tag `v0.3.0` y push explícito del tag.
+4. `release-desktop` compiló la API, el frontend y el ZIP, y lo adjuntó a la
+   Release.
 
-La release portable usa el workflow `release-desktop.yml`, heredado de la spec
-003:
+## 3. Correcciones necesarias para publicar
 
-- se dispara al publicar un tag `v*` o manualmente con `workflow_dispatch`;
-- compila la API (`mvnw package -DskipTests`), ejecuta los tests del frontend,
-  compila el frontend, prepara MariaDB + JRE y empaqueta el ZIP con `npm run dist`;
-- sube el ZIP como artifact y lo adjunta a la Release con `action-gh-release`.
-
-El CI general (`ci.yml`) no se dispara con tags `v*` (RF-1): los tags siguen
-usando el workflow de release.
-
-## 3. Pasos pendientes (requieren autorización de push)
-
-```bash
-git add api/pom.xml desktop/package.json desktop/package-lock.json \
-        desktop/scripts/prepare.js desktop/lib/config.js desktop/README.md
-git commit -m "chore(release): versión 0.3.0"
-git push origin main
-git tag v0.3.0
-git push origin v0.3.0
-```
-
-Después del tag, verificar en Actions:
-
-1. que el run `release-desktop` termina en verde;
-2. que la Release `v0.3.0` contiene `ClinicaMedicaVollmed-0.3.0-win-x64.zip`;
-3. el QA del ZIP en una carpeta limpia (doble clic, MariaDB embebida, login).
+- **Frontend:** `npm run build` (`tsc && vite build`) fallaba por falta de
+  `@types/react`/`@types/react-dom` y por importar `App.js` sin `allowJs`. Se
+  añadieron los tipos y `"allowJs": true` en `api/frontend/tsconfig.json`.
+- **Job `docker`:** el runner rechaza `docker compose build --platform`; se usa
+  `DOCKER_DEFAULT_PLATFORM=linux/amd64 docker compose build`.
+- **Seed demo:** el `command` escalar multilínea se dividía y `sh -c` solo
+  recibía `set`; ahora es una lista de un elemento. Detectado por `docker-qa`.
 
 ## 4. QA del entorno Docker
 
-El QA end-to-end de Docker sigue **pendiente** por la misma limitación de T22:
-este host no tiene Docker. La matriz y el guion están en
-[`docker.md`](docker.md); cuando se ejecute en un host con Docker, esa evidencia
-se completa y se enlaza aquí. RF-24 ya queda cubierto en la documentación: el
-entorno Docker no incluye la app de escritorio; el ZIP sigue siendo su canal.
+Ejecutado y documentado en [`docker.md`](docker.md): 10 comprobaciones en verde
+(up limpio, Flyway V1-V10, login demo, persistencia, `down -v`, puertos, `0600`,
+secretos, etiquetas y health).
 
-## 5. Lectura
+## 5. Pendiente
 
-- **Hecho:** versión `0.3.0` sincronizada y referencias del jar corregidas;
-  contrato `test/releaseVersion.test.js`.
-- **Pendiente:** commit, tag `v0.3.0`, publicación de la Release con el ZIP y QA
-  real del entorno Docker. No se presentan como verificados.
+- QA manual del ZIP en una carpeta limpia de Windows (doble clic, MariaDB
+  embebida, login). El ZIP está publicado y el workflow que lo genera terminó en
+  verde; la prueba de escritorio requiere una sesión gráfica que este entorno no
+  tiene.
+
+## 6. Lectura
+
+- **Hecho:** versión `0.3.0` publicada, tag `v0.3.0`, Release con el ZIP y QA de
+  Docker ejecutado. Contratos: `test/releaseVersion.test.js`,
+  `test/dockerEvidence.test.js` y `test/dockerQaWorkflow.test.js`.
+- **Pendiente:** solo el QA manual del ZIP en Windows.

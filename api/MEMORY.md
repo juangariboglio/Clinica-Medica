@@ -313,48 +313,42 @@ microventana o escenario multiusuario que la app no presenta):
   y qué error da Docker si `WEB_PORT` está ocupado (`port is already allocated`). Contrato:
   `test/composeValidation.test.js` (9). Sin Docker no se ejecutó `docker compose config` ni el
   build, no se creó la etiqueta `estable` y no se provocó el puerto ocupado: T20/CI lo verifica.
-- **CI T20**: job `docker` con `needs: [backend, frontend, desktop]`; genera un `.env` ficticio
-  **con valores** (8 obligatorias + puertos + `TZ=UTC`, `umask 077`/`chmod 600`), ejecuta
-  `docker compose config -q`, `docker compose build --platform linux/amd64` y etiqueta
-  `vollmed/api:0.3.0`/`vollmed/web:0.3.0` como `estable`. Sin `docker login`, `docker push` ni
-  `secrets.*`: un fork puede correrlo. Contrato: `test/ciWorkflow.test.js` (+4, total 28).
-  **Protección de `main` aplicada por API** (2026-12-01): checks `backend`, `frontend`, `desktop`
-  y `docker`, `strict=true`, `enforce_admins=true`, force-push y borrado prohibidos, 0
-  aprobaciones pero PR obligatorio; verificado con un `GET` posterior. Consecuencia: ya no se
-  puede hacer push directo a `main`; hay que pasar por PR. Evidencia en
-  `specs/004-devops/evidencias/ci.md`. **Pendiente:** el primer run real del job `docker` y un PR
-  desde fork no se hicieron porque no hubo push en T20.
-- **Docs T21**: el README raíz gana `## Docker Compose` con requisitos (Engine 24+/Desktop
-  con WSL2, Compose v2), `.env` (`cp .env.example .env`, `chmod 600`, 8 obligatorias y que no
-  se versiona), `up -d --build`, tabla de puertos (solo `web` publicado), perfil `demo`,
-  `htpasswd`/escape `$$`, etiquetas, puerto ocupado, `down` vs `down -v` (con advertencia de
-  pérdida y nombres de volúmenes) y diagnóstico (`ps`, `logs`, `/actuator/health`,
-  `on-failure:3` = 3 reintentos/4 arranques, `restart api`). `desktop/README.md` aclara que
-  Docker no incluye la app portable y que el ZIP/MariaDB embebida siguen siendo su canal.
-  Contrato: `test/operacionDocs.test.js` (6). Sin Docker no se recorrió el README como
-  operador; la prueba real es T22/T23.
-- **Evidencia Docker T22**: `specs/004-devops/evidencias/docker.md` deja la matriz de 10
-  comprobaciones (up limpio, Flyway V1-V10, login demo, `down`+`up`, `down -v`, puertos,
-  `0600`, secretos, tags `v*`, health/WebSocket) **en PENDIENTE**, declara que este host no
-  tiene Docker/Podman/WSL y transcribe el guion reproducible. Enlaza los contratos de
-  T14-T20 como cobertura parcial. Contrato: `test/dockerEvidence.test.js` (6). **No** se
-  puede cerrar como verificación real sin un host con Docker: la persistencia y el login
-  siguen sin ejecutarse.
-- **Release T23**: versión `0.3.0` sincronizada en `api/pom.xml`, `desktop/package.json` y
-  `desktop/package-lock.json`; las referencias al jar pasan a `api-0.3.0.jar`
-  (`desktop/scripts/prepare.js`, `desktop/lib/config.js`, `desktop/README.md`); Compose ya
-  etiquetaba `vollmed/api:0.3.0`/`vollmed/web:0.3.0`. Evidencia en
-  `specs/004-devops/evidencias/release.md` y contrato `test/releaseVersion.test.js` (7).
-  **Pendiente de push:** commit, tag `v0.3.0`, publicación de la Release con el ZIP y QA real
-  de Docker (T22). Nota: `--follow-tags` no empuja tags ligeros; el README ahora usa
-  `git push origin v0.3.0`. Cambiar la versión del pom obliga a actualizar las referencias al
-  jar del escritorio, o `prepare.js`/`config.js` no lo encuentran.
+- **CI T20 (cerrado)**: job `docker` con `needs: [backend, frontend, desktop]`; genera un `.env`
+  ficticio **con valores**, `docker compose config -q`, build amd64 y etiqueta
+  `vollmed/api:0.3.0`/`vollmed/web:0.3.0` como `estable`. Sin login, push ni `secrets.*`.
+  El runner rechaza `docker compose build --platform`; se usa
+  `DOCKER_DEFAULT_PLATFORM=linux/amd64 docker compose build`. Run real
+  [46723586132](https://github.com/juangariboglio/Clinica-Medica/actions/runs/46723586132) en verde.
+  `main` protegida por API: `backend`, `frontend`, `desktop`, `docker`, `strict`, admins, sin
+  force-push ni borrado, 0 aprobaciones pero PR obligatorio. Ya no hay push directo a `main`.
+- **Docs T21**: README raíz con requisitos (Engine 24+/Desktop WSL2, Compose v2), `.env`
+  (`cp .env.example .env`, `chmod 600`, 8 obligatorias, no versionado), `up -d --build`, tabla
+  de puertos (solo `web`), perfil `demo`, `htpasswd`/escape `$$`, etiquetas, puerto ocupado,
+  `down` vs `down -v` y diagnóstico (`ps`, `logs`, `/actuator/health`, `on-failure:3` =
+  3 reintentos/4 arranques). Contrato: `test/operacionDocs.test.js` (6).
+- **QA Docker T22 (cerrado)**: `evidencias/docker.md` recoge el run real
+  [46730776889](https://github.com/juangariboglio/Clinica-Medica/actions/runs/46730776889)
+  del workflow manual `docker-qa`: 10 comprobaciones en verde (up, Flyway V1-V10, login demo,
+  persistencia `down`/`up`, `down -v`, puertos, `0600`, secretos, tags y health). El host local
+  sigue sin Docker, pero el runner lo ejecuta. El primer run
+  ([46729500253](https://github.com/juangariboglio/Clinica-Medica/actions/runs/46729500253)) dio 401
+  por el **bug del seed**: un `command` escalar multilínea se divide y `sh -c` solo recibe `set`;
+  ahora es una lista de un elemento (PR #29). Contrato: `test/dockerEvidence.test.js` y
+  `test/dockerQaWorkflow.test.js`.
+- **Release T23 (cerrada)**: `v0.3.0` publicada (tag `v0.3.0`, release con
+  `ClinicaMedicaVollmed-0.3.0-win-x64.zip`, run
+  [46724059565](https://github.com/juangariboglio/Clinica-Medica/actions/runs/46724059565) en verde).
+  Versión sincronizada en `api/pom.xml`, `desktop/package.json` y lock; el jar pasa a
+  `api-0.3.0.jar` y hay que actualizar `desktop/scripts/prepare.js` y `desktop/lib/config.js`.
+  Para publicar hubo que arreglar `npm run build`: faltaban `@types/react`, `@types/react-dom`
+  y `allowJs` en el tsconfig. **Pendiente:** QA manual del ZIP en una sesión de escritorio.
+  `--follow-tags` no empuja tags ligeros: usar `git push origin v0.3.0`.
 - **Suite completa local**: se levantó el MariaDB portable en el puerto 3310 con datadir
   temporal (`mysql_install_db.exe`, root `t11`); con `VOLLMED_DB_*`,
   `SPRING_DATASOURCE_URL` (para el perfil `test`) y
   `SPRING_JPA_DATABASE_PLATFORM=org.hibernate.dialect.MariaDBDialect` corre **173/173**.
   Sin el dialecto explícito, Hibernate 7 no detecta MariaDB vía el conector MySQL.
-- `node --test` desde `api/`: **261/261**; `desktop/`: **38/38**.
+- `node --test` desde `api/`: **268/268**; `desktop/`: **38/38**.
 
 ## Reglas de trabajo
 - **El usuario da siempre la orden explícita de crear `plan.md` y `tasks.md`**: ninguno de
