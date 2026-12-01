@@ -31,7 +31,7 @@ const stagedJar = path.join(buildDir, 'api.jar');
 const stagedDist = path.join(buildDir, 'frontend', 'dist');
 const jreDir = path.join(buildDir, 'jre');
 
-const sourceJar = path.join(apiDir, 'target', 'api-0.0.1-SNAPSHOT.jar');
+const sourceJar = path.join(apiDir, 'target', 'api-0.3.0.jar');
 const sourceDist = path.join(apiDir, 'frontend', 'dist');
 
 const vendorDir = path.join(desktopDir, 'vendor');

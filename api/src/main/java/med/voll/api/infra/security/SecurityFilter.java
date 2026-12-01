@@ -26,6 +26,14 @@ public class SecurityFilter extends OncePerRequestFilter {//CUANDO IMPLEMENTAMOS
     //ENCUENTRA LA AUTENTICACION. SIN ESTO, SPRING SECURITY 7 RECHAZA CON 401 AUN CON
     //EL CONTEXTO PUESTO EN EL ThreadLocal (PATRON DE LAS DOCS: Servlet Authentication Architecture).
     private final SecurityContextRepository securityContextRepository = new RequestAttributeSecurityContextRepository();
+
+    //MONITOREO (spec 004, RF-9): EL HEALTH SE IGNORA POR COMPLETO. ASI UN TOKEN AUSENTE,
+    //INVALIDO O EXPIRADO NO CAMBIA LA RESPUESTA NI PROVOCA UNA CONSULTA A LA BD.
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return "/actuator/health".equals(request.getServletPath());
+    }
+
     @Override
     //FILTER CHAIN (o cadenas de filtros) ES EL ENCARGADO DE INTERCEPTAR LAS SOLICITUDES
     //UNO DE LOS OBJETIVOS ES BLOQUEAR UNA SOLICITUD

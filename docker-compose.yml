@@ -1,0 +1,150 @@
+﻿# Docker Compose del entorno Vollmed (spec 004).
+# T16 define db y redis; T17 agrega api y web. El perfil demo (seed) llega en
+# T18. Solo web publica un puerto, atado a 127.0.0.1; el resto queda en la red
+# interna.
+name: vollmed
+
+services:
+  db:
+    image: mysql:8.0
+    environment:
+      # Sin valor por defecto: Compose falla antes de crear el contenedor y
+      # nombra la variable que falta (RF-18).
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?falta MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?falta MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER:?falta MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?falta MYSQL_PASSWORD}
+      # Puerto interno configurable (no se publica al host).
+      MYSQL_TCP_PORT: ${DB_PORT:-3306}
+      TZ: ${TZ:-UTC}
+    volumes:
+      - vollmed_mysql_data:/var/lib/mysql
+    networks:
+      - vollmed_internal
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -P ${DB_PORT:-3306} -u root -p\"$$MYSQL_ROOT_PASSWORD\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  redis:
+    image: redis:7-alpine
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?falta REDIS_PASSWORD}
+      TZ: ${TZ:-UTC}
+    # Sin persistencia (RF-20): ni RDB ni AOF, y sin volumen.
+    command:
+      - redis-server
+      - --port
+      - ${REDIS_PORT:-6379}
+      - --requirepass
+      - ${REDIS_PASSWORD:?falta REDIS_PASSWORD}
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+    networks:
+      - vollmed_internal
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -p ${REDIS_PORT:-6379} -a \"$$REDIS_PASSWORD\" --no-auth-warning ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+
+  api:
+    build: ./api
+    image: vollmed/api:0.3.0
+    environment:
+      # Perfil de servidor: exige DATASOURCE_* y WEBSOCKET_ALLOWED_ORIGINS y
+      # desactiva Swagger/stacktraces.
+      SPRING_PROFILES_ACTIVE: production
+      DATASOURCE_URL: "jdbc:mysql://db:${DB_PORT:-3306}/${MYSQL_DATABASE}"
+      DATASOURCE_USERNAME: ${VOLLMED_DB_USERNAME:?falta VOLLMED_DB_USERNAME}
+      DATASOURCE_PASSWORD: ${VOLLMED_DB_PASSWORD:?falta VOLLMED_DB_PASSWORD}
+      VOLLMED_JWT_SECRET: ${VOLLMED_JWT_SECRET:?falta VOLLMED_JWT_SECRET}
+      # Origen exacto del frontend publicado (RF-17).
+      WEBSOCKET_ALLOWED_ORIGINS: "http://127.0.0.1:${WEB_PORT:-8080}"
+      # Puerto interno de Spring (no se publica).
+      SERVER_PORT: ${API_PORT:-8080}
+      MONITORING_DISCO_RUTA: /app/data
+      # Cache de la spec 002 sobre el Redis del compose; si cae, la app degrada.
+      APP_CACHE_ENABLED: "true"
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: ${REDIS_PORT:-6379}
+      SPRING_DATA_REDIS_PASSWORD: ${REDIS_PASSWORD:?falta REDIS_PASSWORD}
+      SPRING_DATA_REDIS_TIMEOUT: 2s
+      SPRING_DATA_REDIS_CONNECT_TIMEOUT: 2s
+      TZ: ${TZ:-UTC}
+    volumes:
+      - vollmed_api_data:/app/data
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    # 3 reintentos despues del primer fallo = 4 arranques (RF-19).
+    restart: on-failure:3
+    networks:
+      - vollmed_internal
+
+  # Perfil demo (RF-21): crea un unico ROLE_ADMIN si no existe y termina.
+  # Sin `--profile demo` Compose no lo crea; sin SEED_LOGIN o sin
+  # SEED_PASSWORD_HASH el script no inserta nada y sale con exito.
+  seed:
+    profiles: ["demo"]
+    image: mysql:8.0
+    environment:
+      MYSQL_PWD: ${MYSQL_ROOT_PASSWORD:?falta MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:?falta MYSQL_DATABASE}
+      DB_PORT: ${DB_PORT:-3306}
+      # Sin valores por defecto: las credenciales demo solo viven en .env.
+      SEED_LOGIN: ${SEED_LOGIN:-}
+      SEED_PASSWORD_HASH: ${SEED_PASSWORD_HASH:-}
+      TZ: ${TZ:-UTC}
+    depends_on:
+      db:
+        condition: service_healthy
+      # La tabla usuario la crea Flyway al arrancar la API; sin esperar a que
+      # este sana, el INSERT competiria con las migraciones.
+      api:
+        condition: service_healthy
+    networks:
+      - vollmed_internal
+    entrypoint: ["/bin/sh", "-c"]
+    command: |
+      set -eu
+      if [ -z "$${SEED_LOGIN}" ] || [ -z "$${SEED_PASSWORD_HASH}" ]; then
+        echo "seed: faltan SEED_LOGIN o SEED_PASSWORD_HASH; no se crea ningun usuario."
+        exit 0
+      fi
+      mysql --host=db --port="$${DB_PORT}" --user=root --database="$${MYSQL_DATABASE}" --execute="
+        INSERT INTO usuario (login, clave, rol)
+        SELECT '$${SEED_LOGIN}', '$${SEED_PASSWORD_HASH}', 'ROLE_ADMIN'
+        FROM DUAL
+        WHERE NOT EXISTS (SELECT 1 FROM usuario WHERE login = '$${SEED_LOGIN}');
+      "
+
+  web:
+    build: ./api/frontend
+    image: vollmed/web:0.3.0
+    environment:
+      # La plantilla de Nginx reenvia /api y /ws a api:${API_PORT}.
+      API_PORT: ${API_PORT:-8080}
+      TZ: ${TZ:-UTC}
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - vollmed_internal
+
+networks:
+  vollmed_internal:
+    driver: bridge
+
+volumes:
+  vollmed_mysql_data:
+  vollmed_api_data:

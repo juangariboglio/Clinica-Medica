@@ -1,0 +1,185 @@
+# Integracion continua (spec 004).
+#
+# T1 deja el esqueleto: disparadores, exclusion de borradores, concurrencia y limite de
+# tiempo. Los pasos de cada job se completan en T2 (backend), T4 (frontend), T5 (desktop)
+# y T20 (docker). Los tags v* NO disparan este workflow: el release de escritorio tiene el
+# suyo (release-desktop.yml).
+
+name: ci
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # T2: MySQL real efimero y variables ficticias. La suite completa y la IT se
+    # agregan en T3.
+    env:
+      TZ: UTC
+      VOLLMED_DB_URL: jdbc:mysql://127.0.0.1:3306/vollmed_api
+      VOLLMED_DB_USERNAME: root
+      VOLLMED_DB_PASSWORD: ci-root
+      VOLLMED_JWT_SECRET: ci-secret-ficticio-solo-para-tests
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-root
+          MYSQL_DATABASE: vollmed_api
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -p$MYSQL_ROOT_PASSWORD"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      # application-test.properties usa vollmed_api_test; los @SpringBootTest sin
+      # perfil usan vollmed_api (ya creada por MYSQL_DATABASE, se repite por claridad).
+      - name: Crear bases de datos
+        env:
+          MYSQL_PWD: ci-root
+        run: |
+          mysql -h 127.0.0.1 -u root -e "CREATE DATABASE IF NOT EXISTS vollmed_api;"
+          mysql -h 127.0.0.1 -u root -e "CREATE DATABASE IF NOT EXISTS vollmed_api_test;"
+
+      # Git en Windows puede guardar mvnw sin bit de ejecucion.
+      - name: Dar permisos al wrapper de Maven
+        working-directory: api
+        run: chmod +x mvnw
+
+      - name: Suite completa del backend
+        working-directory: api
+        run: ./mvnw -B test
+
+      # Surefire no descubre *IT por nombre: se invoca explicitamente con el flag
+      # que activa la integracion de emails de la spec 003.
+      - name: Integracion de emails con MySQL real
+        working-directory: api
+        run: ./mvnw -B test -Dvollmed.it=true -Dtest=EncoladoEmailIntegrationIT
+
+  frontend:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: api/frontend/package-lock.json
+
+      - name: Instalar dependencias del frontend
+        working-directory: api/frontend
+        run: npm ci
+
+      # Los tests viven en api/test y api/frontend/test; se usan globs porque Node 22
+      # no descubre automaticamente los ficheros de un directorio pasado como argumento.
+      - name: Tests del frontend
+        working-directory: api
+        run: node --test "test/**/*.test.mjs" "test/**/*.test.js" "frontend/test/componentes/**/*.test.mjs"
+
+      - name: Compilar el frontend
+        working-directory: api/frontend
+        run: npm run build
+
+  desktop:
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # La suite del shell no abre la interfaz; no hace falta el binario de Electron.
+      ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configurar Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Instalar dependencias del shell
+        working-directory: desktop
+        run: npm ci
+
+      - name: Tests del shell
+        working-directory: desktop
+        run: node --test
+
+  docker:
+    if: ${{ !github.event.pull_request.draft }}
+    needs: [backend, frontend, desktop]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # .env ficticio CON valores: copiar .env.example dejaria las variables
+      # obligatorias vacias y Compose abortaria. Sin secretos del repositorio,
+      # para que un PR desde un fork tambien pueda ejecutar este job.
+      - name: Crear .env ficticio
+        run: |
+          umask 077
+          cat > .env <<'EOF'
+          MYSQL_ROOT_PASSWORD=ci-root
+          MYSQL_DATABASE=vollmed_api
+          MYSQL_USER=vollmed
+          MYSQL_PASSWORD=ci-user
+          VOLLMED_DB_USERNAME=vollmed
+          VOLLMED_DB_PASSWORD=ci-user
+          VOLLMED_JWT_SECRET=ci-secret-ficticio-solo-para-docker
+          REDIS_PASSWORD=ci-redis
+          WEB_PORT=8080
+          API_PORT=8080
+          DB_PORT=3306
+          REDIS_PORT=6379
+          TZ=UTC
+          EOF
+          chmod 600 .env
+
+      - name: Validar el compose
+        run: docker compose config -q
+
+      - name: Construir las imagenes
+        run: docker compose build --platform linux/amd64
+
+      # RF-23: la version es la referencia del QA y "estable" es un alias fijo.
+      - name: Etiquetar las imagenes
+        run: |
+          docker tag vollmed/api:0.3.0 vollmed/api:estable
+          docker tag vollmed/web:0.3.0 vollmed/web:estable

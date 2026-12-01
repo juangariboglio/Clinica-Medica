@@ -1,0 +1,5 @@
+# Entorno local de Docker (spec 004): nunca versionar credenciales.
+# La plantilla .env.example si se versiona.
+.env
+.env.*
+!.env.example

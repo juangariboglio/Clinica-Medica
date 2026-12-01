@@ -186,6 +186,176 @@ microventana o escenario multiusuario que la app no presenta):
     `node --test`.
 
 
+## Spec 004 — DevOps: CI, Monitoreo y Docker (EN IMPLEMENTACIÓN, T1-T23 cerradas)
+- `api/specs/004-devops/` (`spec.md`, `plan.md`, `tasks.md`). Orden: CI → Monitoreo →
+  Docker. Kubernetes/AWS/Terraform/CD/TLS/Prometheus fuera de alcance.
+- **CI** (`.github/workflows/ci.yml`, T1–T6): `push`/`pull_request` a `main`,
+  `workflow_dispatch`, sin tags `v*`, borradores excluidos, `concurrency` por rama y
+  `timeout-minutes: 30` por job. Cuatro jobs: `backend` (MySQL 8.0 service, crea
+  `vollmed_api` y `vollmed_api_test`, JDK 17 Temurin, `chmod +x mvnw`, suite + IT de emails),
+  `frontend` (Node 22, `npm ci`, globs de test, `npm run build`), `desktop` (Node 22,
+  `ELECTRON_SKIP_BINARY_DOWNLOAD=1`, `npm ci`, `node --test`) y `docker` (esqueleto).
+  Contrato validado por `api/test/ciWorkflow.test.js` (T1–T5).
+  Evidencia T6: `evidencias/ci.md` (PR #27, run 46183379557 en rojo por un test rojo;
+  backend/desktop/docker en verde). La protección de `main` se aplica en T20.
+- **Monitoreo T7**: `spring-boot-starter-actuator` (excepción a la constitución punto 1,
+  registrada en `docs/constitution.md` y en el `pom.xml`) y goal `build-info` en
+  `spring-boot-maven-plugin`. Test: `api/test/monitoringConfig.test.js` (5/5).
+- **Monitoreo T8**: en `application.properties`, exposición solo `health,info,metrics`,
+  discovery off, `show-details`/`show-components=never`, probes off, info sin `env`/`git` y
+  con `build`. Tests de T8 en `monitoringConfig.test.js` (7 más). La seguridad de Actuator
+  (`/actuator/**` → `404` para lo no expuesto) llega en T11.
+- **Monitoreo T9**: `infra/monitoring/DiskSpacePolicy` (función pura, comparación entera con
+  `BigInteger` para no desbordar: `libre*100 >= total*minimo`; borde exacto cumple) y
+  `MonitoringProperties` (`monitoring.disco.minimo-porcentaje` 1..100 por defecto 10 y
+  `monitoring.disco.ruta` por defecto `.`, validados con Jakarta; en
+  `application.properties` se alimentan de `MONITORING_DISCO_MINIMO_PORCENTAJE` y
+  `MONITORING_DISCO_RUTA`). Tests `DiskSpacePolicyTest` (9) y `MonitoringPropertiesTest` (4).
+- **Monitoreo T10**: `DiskSpaceHealthIndicator` (`@Component`, mismo nombre de bean que el
+  de Boot para que su autoconfig se retire; una lectura de `FileStore` por consulta, delega
+  en `DiskSpacePolicy`, y si no puede medir queda `UP` sin detalles por RNF-11) y
+  `management.health.redis.enabled=false` para que Redis nunca cambie el agregado. Tests
+  `DiskSpaceHealthIndicatorTest` (6). Boot 4 movió el health a
+  `org.springframework.boot.health.contributor.*`.
+- **Monitoreo T11**: `ConfigurationSecurity` ordena health público → info/metrics solo
+  `ROLE_ADMIN` → `/actuator/**` `permitAll` (lo no expuesto lo resuelve el mapeo con `404`);
+  `SecurityFilter.shouldNotFilter` ignora `/actuator/health` (token inválido no altera).
+  `ActuatorSecurityTest` (6, `@SpringBootTest` + MockMvc): 401 anónimo, 403 RECEPCION, 200
+  ADMIN, 404 anónimo en no expuestos, health exacto y con token inválido.
+- **Monitoreo T12**: `ActuatorMetricsInfoTest` (2, `@SpringBootTest` con puerto aleatorio):
+  `/actuator/info` solo trae `build` (nombre, versión y `time` ISO-8601 UTC; sin `git`/`env`/
+  `java`) y `http.server.requests` etiqueta la ruta desconocida como `NOT_FOUND` (sin la URL
+  literal ni IDs). **Dos ajustes que descubrió el test real:**
+  (a) el dispatch de error de un 404 volvía a pasar por la cadena y daba `401`; se agregó
+  `permitAll` a `/error` (RF-12);
+  (b) el handler estático `/**` de Boot hacía que Micrometer etiquetara `/**`; se puso
+  `spring.web.resources.add-mappings=false` (la API no sirve estáticos; el frontend va en
+  Nginx y Springdoc mantiene sus propios handlers).
+- **Monitoreo T13**: `evidencias/monitoring.md` con la matriz real (jar + MariaDB portable
+  3310, Java 17, Windows, sin Docker ni Redis). Salud: **200 UP** sano; **503 DOWN** sin
+  MySQL en **30,4 s** (es el `connectionTimeout` de Hikari: el `HEALTHCHECK` de T14 debe
+  tolerarlo); **200 UP** sin Redis (`6379` cerrado); **200 UP** con token inválido; **503
+  DOWN** con umbral 90 y 45,85 % libre en `C:` (no había `tmpfs`; la receta Linux con
+  `dd` dentro de un `tmpfs` de 1 MB queda transcripta). Info/metrics: **401** anónimo,
+  **403** RECEPCION, **200** ADMIN; `/actuator/env` y `/actuator/beans` dan **404**;
+  ruta inexistente con JWT da **404** (anónima sigue **401**). `build.time` es
+  `1980-02-01T00:00:00Z`: timestamp reproducible por defecto de Boot 4 (ISO-8601 UTC
+  válido); para fecha real, fijar `project.build.outputTimestamp` en T23. El seed de
+  demo es T18, así que se insertaron dos usuarios con hash bcrypt de `Vollmed2026!`.
+- **Docker T14**: `api/Dockerfile` multi-stage (`maven:3.9-eclipse-temurin-17` →
+  `eclipse-temurin:17-jre-alpine`), usuario/grupo `vollmed` **10001:10001**, `VOLUME
+  ["/app/data"]`, `ENV MONITORING_DISCO_RUTA=/app/data`, `EXPOSE ${API_PORT:-8080}`,
+  `ENTRYPOINT java -jar /app/app.jar` y `api/.dockerignore` (target/, .env, specs/,
+  frontend/node_modules). Decisiones: `ENV SERVER_PORT=8080` para que el puerto real y el
+  healthcheck coincidan (Compose lo mapeará desde `API_PORT` en T17); `HEALTHCHECK
+  --interval=30s --timeout=40s --start-period=60s --retries=3` con `wget -q --spider`,
+  timeout > 30 s porque el health con MySQL caído tarda 30,4 s (T13) — la brecha de 2 s de
+  RNF-11 sigue pendiente; **sin `--tries`** (el busybox wget de Alpine no lo soporta).
+  Contrato en `test/dockerfile.test.js` (9). **Este host no tiene Docker, podman ni
+  distro WSL**, así que `docker build` y `docker run --entrypoint id` no se pudieron
+  ejecutar: quedan para el job `docker` de T20/CI.
+- **Docker T15**: `api/frontend/Dockerfile` (`node:22-alpine` → `nginxinc/nginx-unprivileged:1.27-alpine`,
+  `npm ci && npm run build`, `USER 101`, `EXPOSE 8080`) y `api/frontend/nginx.conf` copiado como
+  `/etc/nginx/templates/default.conf.template` con `ENV API_PORT=8080`: el entrypoint de la
+  imagen (trae `20-envsubst-on-templates.sh`; `/etc/nginx` es del UID 101 con `g+w`) expande
+  `${API_PORT}` al arrancar. Ojo: no fijar el puerto de la API en el `proxy_pass`; así
+  `API_PORT` sigue siendo configurable (RF-16). Nginx: `listen 8080`, `server_tokens off`,
+  SPA con `try_files $uri $uri/ /index.html`, `/api/` con barra final en `proxy_pass`
+  (quita el prefijo), `/ws` con `Upgrade`/`Connection`, `proxy_buffering off`, 1 h y
+  `X-Forwarded-*`; timeouts de API 5s/60s. Contrato: `test/nginxConfig.test.js` (9).
+  Sin Docker en el host: ruta profunda, `/api/login` y handshake `/ws` reales quedan para
+  T20/CI; el etiquetado `<version>` + `estable` de RF-23 es de T19/T20.
+- **Docker T16**: en la raíz, `docker-compose.yml` (`name: vollmed`) con `db` (`mysql:8.0`) y
+  `redis` (`redis:7-alpine`) en la red `vollmed_internal`, sin `ports:`, con healthchecks
+  (`mysqladmin ping` / `redis-cli … ping | grep PONG`) y volúmenes declarados
+  `vollmed_mysql_data` y `vollmed_api_data` (este último se monta en T17). `.env.example` con
+  las 8 obligatorias **vacías** y `WEB_PORT`/`API_PORT`/`DB_PORT`/`REDIS_PORT` con defaults;
+  `.gitignore` con `.env`, `.env.*` y `!.env.example`. Decisiones: `MYSQL_TCP_PORT=${DB_PORT}`
+  y `--port ${REDIS_PORT}` para que los puertos internos sean configurables sin publicarlos;
+  Redis sin persistencia (`--save ""`, `--appendonly "no"` — la `no` va entre comillas porque
+  un YAML 1.1 la lee como booleano); `${VAR:?falta …}` ya en las 5 variables que consumen
+  db/redis (las 3 `VOLLMED_*` se cablean en T17 y T19 valida las 8). Contrato:
+  `test/composeEnv.test.js` (10). Sin Docker: `docker compose up db redis` y
+  `docker compose config` reales quedan para T20; el YAML se validó localmente con PyYAML.
+- **Docker T17**: `api` y `web` en el compose. `api` usa `SPRING_PROFILES_ACTIVE=production`
+  (es el perfil que mapea `WEBSOCKET_ALLOWED_ORIGINS` y exige `VOLLMED_JWT_SECRET`), con
+  `DATASOURCE_URL=jdbc:mysql://db:${DB_PORT}/${MYSQL_DATABASE}`, `DATASOURCE_USERNAME/PASSWORD`
+  desde `VOLLMED_DB_*` (así el `.env` sigue teniendo 8 variables), `SERVER_PORT=${API_PORT}`,
+  `MONITORING_DISCO_RUTA=/app/data`, volumen `vollmed_api_data:/app/data`,
+  `restart: on-failure:3` y `depends_on` db/redis `service_healthy`. Se habilitó la cache de la
+  002 contra el Redis del compose (`APP_CACHE_ENABLED=true`, `SPRING_DATA_REDIS_HOST/PORT/
+  PASSWORD`, timeouts 2s). `web` compila `./api/frontend`, recibe `API_PORT` para la plantilla
+  de Nginx, espera `api` healthy y publica **solo** `127.0.0.1:${WEB_PORT:-8080}:8080`. `TZ`
+  en los cuatro servicios (`${TZ:-UTC}`) y `TZ=UTC` en `.env.example`. Decisión a vigilar: el
+  perfil production fija `sslMode=REQUIRED`; el MySQL 8 oficial genera certificados propios,
+  pero si el arranque fallara por TLS, la alternativa es quitar ese requisito o usar el perfil
+  desktop. Contrato: `test/composeServices.test.js` (11). Sin Docker: `up`, Flyway y
+  `curl /api/...` reales quedan para T20/CI; YAML validado con PyYAML.
+- **Docker T18**: servicio `seed` (`mysql:8.0`) en `profiles: ["demo"]`, sin puertos ni
+  `restart`, en `vollmed_internal` y con `depends_on: db` **y `api`** `service_healthy`:
+  esperar solo a db (como decía el diagrama del plan) haría que el INSERT compita con Flyway.
+  `MYSQL_PWD` toma
+  `MYSQL_ROOT_PASSWORD`; `SEED_LOGIN`/`SEED_PASSWORD_HASH` usan `${VAR:-}` **vacío**: no
+  pueden usar `${VAR:?}` porque Compose interpola aunque el perfil no esté activo y sin demo el
+  compose debe seguir funcionando. El script (`/bin/sh -c`) sale con 0 si falta cualquiera de
+  las dos; si están, ejecuta `INSERT ... SELECT ... FROM DUAL WHERE NOT EXISTS (login)` con
+  `ROLE_ADMIN` y termina. Las variables del script van como `$${VAR}` para que las expanda el
+  shell del contenedor y no Compose; el hash bcrypt conserva sus `$`. `.env.example` documenta
+  `htpasswd -bnBC 10 "" 'TuClave'` y el escape `$$`; el README explica `--profile demo`.
+  Contrato: `test/composeSeed.test.js` (9). Sin Docker no se probó el login real ni la
+  idempotencia contra MySQL: queda para T20/CI.
+- **Docker T19**: validación final del compose. Las 8 obligatorias están una o más veces con
+  `${VAR:?falta VAR}` y ninguna con `:-`; `MYSQL_DATABASE` sigue apareciendo sin `:?` dentro de
+  `DATASOURCE_URL`, pero db/seed ya abortan nombrándola. `WEB_PORT` es opcional con 8080 y solo
+  `web` publica `127.0.0.1:${WEB_PORT:-8080}:8080`; `API_PORT`/`DB_PORT`/`REDIS_PORT` mantienen
+  sus defaults internos. `api` y `web` ahora llevan `image: vollmed/api:0.3.0` y
+  `vollmed/web:0.3.0` (Compose etiqueta al construir) y el README documenta `docker tag …:estable`
+  y qué error da Docker si `WEB_PORT` está ocupado (`port is already allocated`). Contrato:
+  `test/composeValidation.test.js` (9). Sin Docker no se ejecutó `docker compose config` ni el
+  build, no se creó la etiqueta `estable` y no se provocó el puerto ocupado: T20/CI lo verifica.
+- **CI T20**: job `docker` con `needs: [backend, frontend, desktop]`; genera un `.env` ficticio
+  **con valores** (8 obligatorias + puertos + `TZ=UTC`, `umask 077`/`chmod 600`), ejecuta
+  `docker compose config -q`, `docker compose build --platform linux/amd64` y etiqueta
+  `vollmed/api:0.3.0`/`vollmed/web:0.3.0` como `estable`. Sin `docker login`, `docker push` ni
+  `secrets.*`: un fork puede correrlo. Contrato: `test/ciWorkflow.test.js` (+4, total 28).
+  **Protección de `main` aplicada por API** (2026-12-01): checks `backend`, `frontend`, `desktop`
+  y `docker`, `strict=true`, `enforce_admins=true`, force-push y borrado prohibidos, 0
+  aprobaciones pero PR obligatorio; verificado con un `GET` posterior. Consecuencia: ya no se
+  puede hacer push directo a `main`; hay que pasar por PR. Evidencia en
+  `specs/004-devops/evidencias/ci.md`. **Pendiente:** el primer run real del job `docker` y un PR
+  desde fork no se hicieron porque no hubo push en T20.
+- **Docs T21**: el README raíz gana `## Docker Compose` con requisitos (Engine 24+/Desktop
+  con WSL2, Compose v2), `.env` (`cp .env.example .env`, `chmod 600`, 8 obligatorias y que no
+  se versiona), `up -d --build`, tabla de puertos (solo `web` publicado), perfil `demo`,
+  `htpasswd`/escape `$$`, etiquetas, puerto ocupado, `down` vs `down -v` (con advertencia de
+  pérdida y nombres de volúmenes) y diagnóstico (`ps`, `logs`, `/actuator/health`,
+  `on-failure:3` = 3 reintentos/4 arranques, `restart api`). `desktop/README.md` aclara que
+  Docker no incluye la app portable y que el ZIP/MariaDB embebida siguen siendo su canal.
+  Contrato: `test/operacionDocs.test.js` (6). Sin Docker no se recorrió el README como
+  operador; la prueba real es T22/T23.
+- **Evidencia Docker T22**: `specs/004-devops/evidencias/docker.md` deja la matriz de 10
+  comprobaciones (up limpio, Flyway V1-V10, login demo, `down`+`up`, `down -v`, puertos,
+  `0600`, secretos, tags `v*`, health/WebSocket) **en PENDIENTE**, declara que este host no
+  tiene Docker/Podman/WSL y transcribe el guion reproducible. Enlaza los contratos de
+  T14-T20 como cobertura parcial. Contrato: `test/dockerEvidence.test.js` (6). **No** se
+  puede cerrar como verificación real sin un host con Docker: la persistencia y el login
+  siguen sin ejecutarse.
+- **Release T23**: versión `0.3.0` sincronizada en `api/pom.xml`, `desktop/package.json` y
+  `desktop/package-lock.json`; las referencias al jar pasan a `api-0.3.0.jar`
+  (`desktop/scripts/prepare.js`, `desktop/lib/config.js`, `desktop/README.md`); Compose ya
+  etiquetaba `vollmed/api:0.3.0`/`vollmed/web:0.3.0`. Evidencia en
+  `specs/004-devops/evidencias/release.md` y contrato `test/releaseVersion.test.js` (7).
+  **Pendiente de push:** commit, tag `v0.3.0`, publicación de la Release con el ZIP y QA real
+  de Docker (T22). Nota: `--follow-tags` no empuja tags ligeros; el README ahora usa
+  `git push origin v0.3.0`. Cambiar la versión del pom obliga a actualizar las referencias al
+  jar del escritorio, o `prepare.js`/`config.js` no lo encuentran.
+- **Suite completa local**: se levantó el MariaDB portable en el puerto 3310 con datadir
+  temporal (`mysql_install_db.exe`, root `t11`); con `VOLLMED_DB_*`,
+  `SPRING_DATASOURCE_URL` (para el perfil `test`) y
+  `SPRING_JPA_DATABASE_PLATFORM=org.hibernate.dialect.MariaDBDialect` corre **173/173**.
+  Sin el dialecto explícito, Hibernate 7 no detecta MariaDB vía el conector MySQL.
+- `node --test` desde `api/`: **261/261**; `desktop/`: **38/38**.
+
 ## Reglas de trabajo
 - **El usuario da siempre la orden explícita de crear `plan.md` y `tasks.md`**: ninguno de
   los dos se escribe por iniciativa propia al cerrar una spec; los pide él, igual que el
