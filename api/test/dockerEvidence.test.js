@@ -3,9 +3,9 @@ const { existsSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const assert = require('node:assert');
 
-// T22 de la spec 004: evidencia del entorno Docker. Este host no tiene Docker,
-// asi que la evidencia debe declarar el bloqueo y dejar el guion reproducible;
-// los contratos de T14-T20 cubren la configuracion mientras tanto.
+// T22 de la spec 004: evidencia del entorno Docker. El host local no tiene
+// Docker, pero el workflow manual `docker-qa` lo ejecuta en Actions y publica
+// el informe; la evidencia recoge ese run real y el guion reproducible.
 const ruta = join(process.cwd(), 'specs', '004-devops', 'evidencias', 'docker.md');
 
 function leerEvidencia() {
@@ -14,12 +14,13 @@ function leerEvidencia() {
 }
 
 describe('T22 - evidencia de Docker', () => {
-  it('declara el alcance RF-15 a RF-24 y que no se ejecuto por falta de Docker', () => {
+  it('declara el alcance RF-15 a RF-24 y el run real en Actions', () => {
     const evidencia = leerEvidencia();
     assert.match(evidencia, /RF-15/);
     assert.match(evidencia, /RF-24/);
-    assert.match(evidencia, /no hay Docker|sin Docker|Docker no est[aá] disponible/i);
-    assert.match(evidencia, /pendiente|no ejecutad/i);
+    assert.match(evidencia, /EJECUTADO|success/i);
+    assert.match(evidencia, /actions\/runs\/46730776889/);
+    assert.match(evidencia, /0 fallos/i);
   });
 
   it('cubre todas las comprobaciones que pide la tarea', () => {
@@ -73,6 +74,7 @@ describe('T22 - evidencia de Docker', () => {
       'composeSeed.test.js',
       'composeValidation.test.js',
       'ciWorkflow.test.js',
+      'dockerQaWorkflow.test.js',
     ]) {
       assert.ok(evidencia.includes(archivo), `debe enlazar ${archivo}`);
     }

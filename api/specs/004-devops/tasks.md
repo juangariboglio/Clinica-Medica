@@ -167,6 +167,10 @@ La protección de `main` se aplica en T20, cuando el job `docker` ya existe.
   **RF: 1, 2, 6, 8.**
   **Hecho cuando:** el job corre solo con los otros tres en verde, un PR desde fork lo
   completa sin secretos y `main` exige `backend`, `frontend`, `desktop` y `docker`.
+  **Estado:** el run [46723586132](https://github.com/juangariboglio/Clinica-Medica/actions/runs/46723586132)
+  completó los cuatro checks en verde y `main` está protegida con esos checks
+  (verificado por API). El build usa `DOCKER_DEFAULT_PLATFORM=linux/amd64` porque el
+  runner rechaza `docker compose build --platform`.
 
 ## Cierre
 
@@ -184,16 +188,18 @@ La protección de `main` se aplica en T20, cuando el job `docker` ya existe.
   **RF: 15-24.**
   **Hecho cuando:** la evidencia muestra persistencia tras reinicio y borrado total con `-v`,
   y `api/MEMORY.md` queda actualizado.
-  **Estado local:** matriz y guion preparados, pero **ejecución real pendiente**: este host
-  no tiene Docker. La evidencia lo declara y no da por verificados `up`, login ni persistencia;
-  T23 debe completar esa ejecución en un host con Docker.
+  **Estado:** **ejecutado en Actions** ([46730776889](https://github.com/juangariboglio/Clinica-Medica/actions/runs/46730776889),
+  0 fallos) mediante el workflow manual `docker-qa`; el host local sigue sin Docker.
+  La matriz y el guion están en `evidencias/docker.md`. El primer run detectó el bug del
+  `seed` (command escalar), corregido en el PR #29.
 
 - [x] **T23 — Release v0.3.0**
   Versión `0.3.0` sincronizada (pom, `desktop/package.json` y etiqueta de imagen), commit,
   tag, release con el ZIP portable y QA del entorno Docker.
   **RF: 24 · §8.**
   **Hecho cuando:** la release publicada contiene el ZIP y el QA de Docker está documentado.
-  **Estado local:** versión `0.3.0` sincronizada (pom, package.json/lock, referencias
-  `api-0.3.0.jar` del escritorio) y evidencia en `evidencias/release.md`. **Publicación
-  pendiente de autorización de push:** faltan commit, tag `v0.3.0` y la Release con el ZIP;
-  el QA real de Docker sigue bloqueado sin Docker (ver `evidencias/docker.md`).
+  **Estado:** **publicada**. Tag `v0.3.0` sobre `fa7ec48`, Release con
+  `ClinicaMedicaVollmed-0.3.0-win-x64.zip` y run de `release-desktop`
+  [46724059565](https://github.com/juangariboglio/Clinica-Medica/actions/runs/46724059565)
+  en verde. El QA de Docker está en `evidencias/docker.md`. Solo queda el QA manual del
+  ZIP en una sesión de escritorio Windows.

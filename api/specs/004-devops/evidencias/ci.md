@@ -107,3 +107,21 @@ Verificacion posterior con `GET /repos/juangariboglio/Clinica-Medica/branches/ma
 ```text
 checks=backend,frontend,desktop,docker strict=True admins=True force=False delete=False
 ```
+
+## Cierre T20/T23 - runs reales (2026-12-01)
+
+Una vez publicado el workflow en `main`:
+
+- PR [#28](https://github.com/juangariboglio/Clinica-Medica/pull/28): run
+  [46723586132](https://github.com/juangariboglio/Clinica-Medica/actions/runs/46723586132)
+  con `backend`, `frontend`, `desktop` y `docker` en **success**.
+- El job `docker` construyo las imagenes y las etiqueto `0.3.0` + `estable`.
+  El runner rechaza `docker compose build --platform`; se usa
+  `DOCKER_DEFAULT_PLATFORM=linux/amd64 docker compose build`.
+- Se corrigio el build del frontend en el mismo PR (faltaban `@types/react`,
+  `@types/react-dom` y `allowJs`), que hasta entonces rompia `npm run build`.
+- `main` sigue protegida con los cuatro checks; los PR #28 y #29 se fusionaron
+  solo con los cuatro en verde. CodeQL sigue con un fallo preexistente y no es
+  un check obligatorio.
+- La proteccion se volvio a verificar con
+  `GET /repos/juangariboglio/Clinica-Medica/branches/main/protection`.

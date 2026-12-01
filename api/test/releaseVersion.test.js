@@ -54,13 +54,14 @@ describe('T23 - release portable', () => {
     assert.match(workflow, /desktop\/release\/\*\.zip/);
   });
 
-  it('la evidencia de la release documenta version, ZIP y QA de Docker pendiente', () => {
+  it('la evidencia de la release documenta version, ZIP y QA de Docker', () => {
     const evidencia = leer('api/specs/004-devops/evidencias/release.md');
     assert.match(evidencia, /v0\.3\.0/);
     assert.match(evidencia, /ZIP/);
     assert.match(evidencia, /0\.3\.0/);
     assert.match(evidencia, /commit|tag/i);
-    assert.match(evidencia, /pendiente|no publicad|no se hizo push/i);
+    assert.match(evidencia, /PUBLICAD|publicad/i);
+    assert.match(evidencia, /actions\/runs\/46724059565/);
     assert.match(evidencia, /Docker/i);
     assert.match(evidencia, /docker\.md/);
   });
