@@ -105,10 +105,10 @@ jobs:
           if docker compose config -q; then ok "docker compose config -q"; else ko "docker compose config -q"; fi
 
           seccion "2. Arranque con perfil demo"
-          if docker compose build --platform linux/amd64; then
-            ok "docker compose build --platform linux/amd64"
+          if DOCKER_DEFAULT_PLATFORM=linux/amd64 docker compose build; then
+            ok "docker compose build con DOCKER_DEFAULT_PLATFORM=linux/amd64"
           else
-            ko "docker compose build --platform linux/amd64"
+            ko "docker compose build con DOCKER_DEFAULT_PLATFORM=linux/amd64"
           fi
           if SEED_LOGIN="$SEED_LOGIN" SEED_PASSWORD_HASH="$SEED_PASSWORD_HASH" \
             docker compose --profile demo up -d; then

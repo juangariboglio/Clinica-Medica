@@ -176,7 +176,7 @@ jobs:
         run: docker compose config -q
 
       - name: Construir las imagenes
-        run: docker compose build --platform linux/amd64
+        run: DOCKER_DEFAULT_PLATFORM=linux/amd64 docker compose build
 
       # RF-23: la version es la referencia del QA y "estable" es un alias fijo.
       - name: Etiquetar las imagenes

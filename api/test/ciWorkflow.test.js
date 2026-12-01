@@ -322,7 +322,7 @@ describe('T20 - job docker y proteccion de main', () => {
     assert.match(cuerpo, /docker compose config -q/, 'debe validar el compose');
     assert.match(
       cuerpo,
-      /docker compose build --platform linux\/amd64/,
+      /DOCKER_DEFAULT_PLATFORM=linux\/amd64 docker compose build/,
       'debe construir para linux/amd64'
     );
     assert.doesNotMatch(cuerpo, /docker\s+login/, 'no debe autenticarse');

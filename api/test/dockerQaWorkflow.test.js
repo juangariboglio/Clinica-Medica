@@ -72,6 +72,6 @@ describe('T22 - workflow manual de QA de Docker', () => {
     assert.doesNotMatch(workflow, /docker\s+push/);
     assert.doesNotMatch(workflow, /docker\s+login/);
     assert.doesNotMatch(workflow, /secrets\./);
-    assert.match(workflow, /--platform linux\/amd64/);
+    assert.match(workflow, /DOCKER_DEFAULT_PLATFORM=linux\/amd64/);
   });
 });
