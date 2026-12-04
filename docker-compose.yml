@@ -1,4 +1,4 @@
-﻿# Docker Compose del entorno Vollmed (spec 004).
+# Docker Compose del entorno Vollmed (spec 004).
 # T16 define db y redis; T17 agrega api y web. El perfil demo (seed) llega en
 # T18. Solo web publica un puerto, atado a 127.0.0.1; el resto queda en la red
 # interna.
@@ -6,7 +6,7 @@ name: vollmed
 
 services:
   db:
-    image: mysql:8.0
+    image: mysql:26.7
     environment:
       # Sin valor por defecto: Compose falla antes de crear el contenedor y
       # nombra la variable que falta (RF-18).
@@ -94,7 +94,7 @@ services:
   # SEED_PASSWORD_HASH el script no inserta nada y sale con exito.
   seed:
     profiles: ["demo"]
-    image: mysql:8.0
+    image: mysql:26.7
     environment:
       MYSQL_PWD: ${MYSQL_ROOT_PASSWORD:?falta MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: ${MYSQL_DATABASE:?falta MYSQL_DATABASE}
