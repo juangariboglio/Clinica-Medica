@@ -3,7 +3,7 @@
 # jar pasa al runtime JRE 17 alpine. Contexto: api/ (ver .dockerignore).
 
 # ---- Etapa de compilacion -------------------------------------------------
-FROM maven:3.9-eclipse-temurin-17 AS build
+FROM maven:3.10.0-eclipse-temurin-27 AS build
 WORKDIR /workspace
 
 # Solo lo necesario para compilar: pom y codigo. El contexto ya excluye target/,
