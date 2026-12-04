@@ -1,4 +1,4 @@
-﻿# Docker Compose del entorno Vollmed (spec 004).
+# Docker Compose del entorno Vollmed (spec 004).
 # T16 define db y redis; T17 agrega api y web. El perfil demo (seed) llega en
 # T18. Solo web publica un puerto, atado a 127.0.0.1; el resto queda en la red
 # interna.
@@ -29,7 +29,7 @@ services:
       start_period: 30s
 
   redis:
-    image: redis:7-alpine
+    image: redis:8-alpine
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:?falta REDIS_PASSWORD}
       TZ: ${TZ:-UTC}
