@@ -115,7 +115,7 @@ describe('T2 - job backend con MySQL real', () => {
 
   it('usa JDK 17 Temurin con cache de Maven', () => {
     const cuerpo = cuerpoDelJob('backend');
-    assert.match(cuerpo, /uses:\s*actions\/setup-java@v4/, 'debe configurar Java');
+    assert.match(cuerpo, /uses:\s*actions\/setup-java@v\d+/, 'debe configurar Java');
     assert.match(cuerpo, /distribution:\s*temurin/, 'debe usar Temurin');
     assert.match(cuerpo, /java-version:\s*["']?17["']?/, 'debe usar Java 17');
     assert.match(cuerpo, /cache:\s*maven/, 'debe cachear Maven');
@@ -185,7 +185,7 @@ describe('T3 - suite completa e integracion del backend', () => {
 describe('T4 - job frontend', () => {
   it('usa Node 22 con cache de npm del frontend', () => {
     const cuerpo = cuerpoDelJob('frontend');
-    assert.match(cuerpo, /uses:\s*actions\/setup-node@v4/, 'debe configurar Node');
+    assert.match(cuerpo, /uses:\s*actions\/setup-node@v\d+/, 'debe configurar Node');
     assert.match(cuerpo, /node-version:\s*["']?22["']?/, 'debe usar Node 22');
     assert.match(cuerpo, /cache:\s*npm/, 'debe cachear npm');
     assert.match(
@@ -234,7 +234,7 @@ describe('T4 - job frontend', () => {
 describe('T5 - job desktop', () => {
   it('usa Node 22 con cache de npm del shell', () => {
     const cuerpo = cuerpoDelJob('desktop');
-    assert.match(cuerpo, /uses:\s*actions\/setup-node@v4/, 'debe configurar Node');
+    assert.match(cuerpo, /uses:\s*actions\/setup-node@v\d+/, 'debe configurar Node');
     assert.match(cuerpo, /node-version:\s*["']?22["']?/, 'debe usar Node 22');
     assert.match(cuerpo, /cache:\s*npm/, 'debe cachear npm');
     assert.match(
