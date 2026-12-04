@@ -14,7 +14,7 @@ COPY . .
 RUN npm run build
 
 # ---- Etapa de ejecucion ---------------------------------------------------
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:1.31-alpine AS runtime
 
 # Puerto interno de la API dentro de la red de Compose. La plantilla
 # nginx.conf lo expande al arrancar (20-envsubst-on-templates.sh).
