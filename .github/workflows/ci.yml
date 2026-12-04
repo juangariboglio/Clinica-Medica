@@ -104,6 +104,11 @@ jobs:
         working-directory: api/frontend
         run: npm ci
 
+      # Falla solo ante vulnerabilidades altas o criticas (dev o runtime).
+      - name: Auditar dependencias del frontend
+        working-directory: api/frontend
+        run: npm audit --audit-level=high
+
       # Los tests viven en api/test y api/frontend/test; se usan globs porque Node 22
       # no descubre automaticamente los ficheros de un directorio pasado como argumento.
       - name: Tests del frontend
@@ -135,6 +140,11 @@ jobs:
       - name: Instalar dependencias del shell
         working-directory: desktop
         run: npm ci
+
+      # Falla solo ante vulnerabilidades altas o criticas (dev o runtime).
+      - name: Auditar dependencias del shell
+        working-directory: desktop
+        run: npm audit --audit-level=high
 
       - name: Tests del shell
         working-directory: desktop

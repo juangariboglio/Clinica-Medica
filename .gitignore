@@ -3,3 +3,10 @@
 .env
 .env.*
 !.env.example
+
+# Configuracion local de herramientas: nunca se publica.
+/api/opencode.json
+/pctx.json
+
+# Logs de build y de ejecucion.
+*.log

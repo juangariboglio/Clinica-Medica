@@ -12,6 +12,32 @@ updates:
       interval: weekly
     open-pull-requests-limit: 5
 
+  # El shell de escritorio tambien tiene lockfile: sin esta entrada sus alertas
+  # no generaban PR automaticos.
+  - package-ecosystem: npm
+    directory: /desktop
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: docker
+    directory: /api
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+
+  - package-ecosystem: docker
+    directory: /api/frontend
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 3
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

@@ -343,6 +343,25 @@ microventana o escenario multiusuario que la app no presenta):
   Para publicar hubo que arreglar `npm run build`: faltaban `@types/react`, `@types/react-dom`
   y `allowJs` en el tsconfig. **Pendiente:** QA manual del ZIP en una sesión de escritorio.
   `--follow-tags` no empuja tags ligeros: usar `git push origin v0.3.0`.
+- **README de releases (2026-12-01)**: decisión del usuario, aplicada a las cuatro releases
+  (`v0.1.0`, `v0.1.1`, `v0.2.0`, `v0.3.0`): la descripción pasa a ser un README con «Qué
+  agrega» y «Cómo se usa», y se adjunta el mismo texto como asset `README.md` (el ZIP se
+  conserva). El changelog automático previo queda dentro de un `<details>` al final.
+  Publicado por API y verificado por hash (cuerpo y asset idénticos byte a byte). Los README
+  fuente están en el temporal de la sesión, **no** en el repo.
+- **Seguridad (2026-12-03, rama `fix/seguridad-dependencias`)**: las 22 alertas de
+  Dependabot eran `tar@7.5.22` (20) y `minimatch@10.2.6` (2), solo build de
+  electron-builder. Se cerraron con `overrides` en `desktop/package.json`: `tar@8.1.2`,
+  `minimatch@^9` y `minimatch@^10` → `11.0.10`. `npm audit` también destapó
+  `http-proxy-middleware@3.0.10` (alta, **sí va en el ZIP**) → 3.0.11 y
+  `cross-spawn@7.0.6` (crítica, dev) → 7.1.2. Ambos audits en **0**. `npm run dist`
+  verificado con tar 8 (ZIP 348.616.300 B, 980 entradas). Los overrides no se aplican
+  sobre un lock viejo: regenerar `package-lock.json` desde cero.
+- Dependabot: se añadió `/desktop`, `docker-compose` y los dos `Dockerfile`, y se
+  activaron las actualizaciones automáticas (antes desactivadas). CI ejecuta
+  `npm audit --audit-level=high` en frontend y escritorio. CodeQL seguirá fallando:
+  repo privado sin GHAS (403 y secret scanning 404); no es check obligatorio.
+  Evidencia en `docs/seguridad.md`.
 - **Suite completa local**: se levantó el MariaDB portable en el puerto 3310 con datadir
   temporal (`mysql_install_db.exe`, root `t11`); con `VOLLMED_DB_*`,
   `SPRING_DATASOURCE_URL` (para el perfil `test`) y
