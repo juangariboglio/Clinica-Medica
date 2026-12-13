@@ -27,6 +27,13 @@ services:
       timeout: 5s
       retries: 10
       start_period: 30s
+    # Log acotado (RF-23): 10 MB x 3 por contenedor. La rotacion diaria a host
+    # la hace ops/log-rotate.ps1.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   redis:
     image: redis:7-alpine
@@ -52,10 +59,16 @@ services:
       timeout: 3s
       retries: 5
       start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   api:
     build: ./api
-    image: vollmed/api:0.3.0
+    # La etiqueta la decide el release; sin APP_VERSION Compose aborta.
+    image: vollmed/api:${APP_VERSION:?falta APP_VERSION}
     environment:
       # Perfil de servidor: exige DATASOURCE_* y WEBSOCKET_ALLOWED_ORIGINS y
       # desactiva Swagger/stacktraces.
@@ -86,6 +99,11 @@ services:
         condition: service_healthy
     # 3 reintentos despues del primer fallo = 4 arranques (RF-19).
     restart: on-failure:3
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     networks:
       - vollmed_internal
 
@@ -132,13 +150,19 @@ services:
 
   web:
     build: ./api/frontend
-    image: vollmed/web:0.3.0
+    # Misma etiqueta que la API para desplegar una version coherente.
+    image: vollmed/web:${APP_VERSION:?falta APP_VERSION}
     environment:
       # La plantilla de Nginx reenvia /api y /ws a api:${API_PORT}.
       API_PORT: ${API_PORT:-8080}
       TZ: ${TZ:-UTC}
     ports:
       - "127.0.0.1:${WEB_PORT:-8080}:8080"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     depends_on:
       api:
         condition: service_healthy

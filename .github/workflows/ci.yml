@@ -150,6 +150,13 @@ jobs:
         working-directory: desktop
         run: node --test
 
+      # Las suites de ops invocan PowerShell: ubuntu-latest ya trae pwsh, y no
+      # se agrega un job nuevo (RNF-12). Los globs cubren .mjs y .js y evitan
+      # depender del descubrimiento automatico de directorios de Node 22.
+      - name: Tests de operacion (ops)
+        working-directory: ops
+        run: node --test "tests/**/*.test.mjs" "tests/**/*.test.js"
+
   docker:
     if: ${{ !github.event.pull_request.draft }}
     needs: [backend, frontend, desktop]
@@ -174,6 +181,7 @@ jobs:
           VOLLMED_DB_PASSWORD=ci-user
           VOLLMED_JWT_SECRET=ci-secret-ficticio-solo-para-docker
           REDIS_PASSWORD=ci-redis
+          APP_VERSION=0.4.0
           WEB_PORT=8080
           API_PORT=8080
           DB_PORT=3306
@@ -191,5 +199,5 @@ jobs:
       # RF-23: la version es la referencia del QA y "estable" es un alias fijo.
       - name: Etiquetar las imagenes
         run: |
-          docker tag vollmed/api:0.3.0 vollmed/api:estable
-          docker tag vollmed/web:0.3.0 vollmed/web:estable
+          docker tag vollmed/api:0.4.0 vollmed/api:estable
+          docker tag vollmed/web:0.4.0 vollmed/web:estable

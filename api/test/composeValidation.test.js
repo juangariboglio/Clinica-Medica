@@ -100,9 +100,10 @@ describe('T19 - WEB_PORT y puertos (RF-16)', () => {
 });
 
 describe('T19 - etiquetas de imagen (RF-23)', () => {
-  it('api y web se construyen con la version 0.3.0', () => {
-    assert.match(servicio('api'), /^\s+image:\s*vollmed\/api:0\.3\.0\s*$/m);
-    assert.match(servicio('web'), /^\s+image:\s*vollmed\/web:0\.3\.0\s*$/m);
+  it('api y web toman la etiqueta de APP_VERSION', () => {
+    // T27 parametrizo la etiqueta: el release decide la version en .env.
+    assert.match(servicio('api'), /^\s+image:\s*vollmed\/api:\$\{APP_VERSION:/m);
+    assert.match(servicio('web'), /^\s+image:\s*vollmed\/web:\$\{APP_VERSION:/m);
   });
 
   it('no se depende de latest en el compose', () => {
@@ -112,12 +113,12 @@ describe('T19 - etiquetas de imagen (RF-23)', () => {
   it('documenta como crear la etiqueta estable para ambas imagenes', () => {
     assert.match(
       readme,
-      /docker tag vollmed\/api:0\.3\.0 vollmed\/api:estable/,
+      /docker tag vollmed\/api:0\.4\.0 vollmed\/api:estable/,
       'tag estable de la API'
     );
     assert.match(
       readme,
-      /docker tag vollmed\/web:0\.3\.0 vollmed\/web:estable/,
+      /docker tag vollmed\/web:0\.4\.0 vollmed\/web:estable/,
       'tag estable del frontend'
     );
     assert.match(readme, /estable/, 'el README menciona la etiqueta estable');

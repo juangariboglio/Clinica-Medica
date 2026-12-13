@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>med.voll</groupId>
 	<artifactId>api</artifactId>
-	<version>0.3.0</version>
+	<version>0.4.0</version>
 	<name>api</name>
 	<description>API Rest para una clinica medica (Nombre de la clinica voll)</description>
 	<url/>

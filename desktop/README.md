@@ -43,7 +43,7 @@ nunca los del sistema.
 ## Cómo compilar el ZIP desde cero
 
 ```powershell
-# 1. Compilar la API (genera api/target/api-0.3.0.jar)
+# 1. Compilar la API (genera api/target/api-0.4.0.jar)
 cd api
 .\mvnw.cmd package -DskipTests
 
@@ -221,16 +221,16 @@ probar, sin publicar nada).
 Para cortar una versión:
 
 ```powershell
-# 1. Subir la versión en desktop/package.json y api/pom.xml (p. ej. 0.3.0)
+# 1. Subir la versión en desktop/package.json y api/pom.xml (p. ej. 0.4.0)
 # 2. Commit de los cambios
 cd "C:\ruta\al\repo"
 git add .
-git commit -m "chore(release): versión 0.3.0"
+git commit -m "chore(release): versión 0.4.0"
 
 # 3. Etiquetar y publicar el tag
-git tag v0.3.0
+git tag v0.4.0
 git push origin main
-git push origin v0.3.0
+git push origin v0.4.0
 ```
 
 El workflow hace: compilar la API (`mvnw package -DskipTests`) → tests del frontend

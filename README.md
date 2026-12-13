@@ -218,6 +218,21 @@ La suite cubre servicios, hooks, utilidades, componentes y maquetación (140 pru
 - **Spec de avisos por email**: [`api/specs/003-emails/spec.md`](api/specs/003-emails/spec.md)
 - **App portable y correo**: [`desktop/README.md`](desktop/README.md)
 
+## Operación y mantenimiento
+
+El despliegue en la clínica se opera con los documentos y scripts de la spec 005:
+
+- **Documentación operativa**: [`docs/operacion/`](docs/operacion/) — plan de
+  mantenimiento, SLA, runbook, backup y restauración, checklist de release y
+  registro de versiones.
+- **Scripts y requisitos**: [`ops/README.md`](ops/README.md) — backup,
+  restauración, monitoreo, actualizaciones, rotación de logs y variables
+  `OPS_*`.
+- **Pendientes de validación en servidor**:
+  [`docs/operacion/pendientes-validacion.md`](docs/operacion/pendientes-validacion.md)
+  — las evidencias T34–T39 requieren Docker, 7-Zip, USB y SMTP reales; no se
+  validan en el host de desarrollo (RNF-11).
+
 ## Datos de ejemplo
 
 Para probar la interfaz en un entorno local se incluye el usuario de demostración:
@@ -312,13 +327,15 @@ variables.
 
 ### Imágenes y etiquetas
 
-El compose construye `vollmed/api:0.3.0` y `vollmed/web:0.3.0`. Además de la
-versión, el QA usa la etiqueta fija `estable` (nunca `latest`):
+El compose construye `vollmed/api:${APP_VERSION}` y
+`vollmed/web:${APP_VERSION}`, con la versión fijada en `.env` (el ejemplo usa
+`0.4.0`). Si falta `APP_VERSION`, Compose aborta antes de construir. Además de
+la versión, el QA usa la etiqueta fija `estable` (nunca `latest`):
 
 ```bash
-docker compose build
-docker tag vollmed/api:0.3.0 vollmed/api:estable
-docker tag vollmed/web:0.3.0 vollmed/web:estable
+APP_VERSION=0.4.0 docker compose build
+docker tag vollmed/api:0.4.0 vollmed/api:estable
+docker tag vollmed/web:0.4.0 vollmed/web:estable
 ```
 
 ### Puerto ocupado

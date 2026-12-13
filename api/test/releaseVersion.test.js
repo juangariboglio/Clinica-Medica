@@ -3,7 +3,7 @@ const { existsSync, readFileSync } = require('node:fs');
 const { join } = require('node:path');
 const assert = require('node:assert');
 
-// T23 de la spec 004: release v0.3.0. Antes de publicar, la version debe estar
+// T23 de la spec 004 y release 0.4.0: antes de publicar, la version debe estar
 // sincronizada en el backend, el escritorio y las imagenes; la publicacion real
 // (commit, tag, release) queda pendiente de autorizacion de push.
 const raiz = join(process.cwd(), '..');
@@ -14,34 +14,34 @@ function leer(relativa) {
   return readFileSync(ruta, 'utf8');
 }
 
-describe('T23 - version 0.3.0 sincronizada', () => {
-  it('el pom declara 0.3.0 y ya no es un snapshot', () => {
+describe('T23 - version 0.4.0 sincronizada', () => {
+  it('el pom declara 0.4.0 y ya no es un snapshot', () => {
     const pom = leer('api/pom.xml');
-    assert.match(pom, /<artifactId>api<\/artifactId>\s*<version>0\.3\.0<\/version>/);
+    assert.match(pom, /<artifactId>api<\/artifactId>\s*<version>0\.4\.0<\/version>/);
     assert.doesNotMatch(pom, /0\.0\.1-SNAPSHOT/);
   });
 
-  it('desktop/package.json y su lock declaran 0.3.0', () => {
+  it('desktop/package.json y su lock declaran 0.4.0', () => {
     const paquete = JSON.parse(leer('desktop/package.json'));
     const lock = JSON.parse(leer('desktop/package-lock.json'));
-    assert.strictEqual(paquete.version, '0.3.0');
-    assert.strictEqual(lock.version, '0.3.0');
-    assert.strictEqual(lock.packages[''].version, '0.3.0');
+    assert.strictEqual(paquete.version, '0.4.0');
+    assert.strictEqual(lock.version, '0.4.0');
+    assert.strictEqual(lock.packages[''].version, '0.4.0');
   });
 
-  it('las referencias al jar de la API usan api-0.3.0', () => {
+  it('las referencias al jar de la API usan api-0.4.0', () => {
     const preparar = leer('desktop/scripts/prepare.js');
     const config = leer('desktop/lib/config.js');
-    assert.match(preparar, /api-0\.3\.0\.jar/);
-    assert.match(config, /api-0\.3\.0\.jar/);
+    assert.match(preparar, /api-0\.4\.0\.jar/);
+    assert.match(config, /api-0\.4\.0\.jar/);
     assert.doesNotMatch(preparar, /0\.0\.1-SNAPSHOT/);
     assert.doesNotMatch(config, /0\.0\.1-SNAPSHOT/);
   });
 
-  it('las imagenes del compose usan la version 0.3.0', () => {
+  it('las imagenes del compose se etiquetan con APP_VERSION', () => {
     const compose = leer('docker-compose.yml');
-    assert.match(compose, /image:\s*vollmed\/api:0\.3\.0/);
-    assert.match(compose, /image:\s*vollmed\/web:0\.3\.0/);
+    assert.match(compose, /image:\s*vollmed\/api:\$\{APP_VERSION:/);
+    assert.match(compose, /image:\s*vollmed\/web:\$\{APP_VERSION:/);
   });
 });
 
