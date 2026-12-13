@@ -369,6 +369,123 @@ microventana o escenario multiusuario que la app no presenta):
   Sin el dialecto explícito, Hibernate 7 no detecta MariaDB vía el conector MySQL.
 - `node --test` desde `api/`: **268/268**; `desktop/`: **38/38**.
 
+## Spec 005 — Mantenimiento operativo (SPEC/PLAN/TASKS LISTOS, sin implementar)
+- `api/specs/005-mantenimiento/`: 31 RF, 12 RNF, 39 tareas + T0. Entrega Docker en
+  servidor de la clínica; el proveedor gestiona todo. Portable y staging **fuera de alcance**.
+- Decisiones: backup local con ACL + USB cifrado 7-Zip AES-256 (`OPS_BACKUP_PASSWORD`);
+  health cada 5 min por Tarea programada consultando el health dentro de la red Docker;
+  alertas por SMTP propio (`operacion.json` + `OPS_SMTP_PASSWORD`); `update.ps1` con
+  rollback automático y `APP_VERSION` parametrizada en `docker-compose.yml`.
+- Lógica pura en PowerShell (`ops/lib/*.psm1`) testeada con `node --test` vía
+  `ops/tests/harness.mjs`; sin Pester. Evidencias requieren VM Windows con Docker.
+- T0 cerró los hallazgos QA (contradicciones RF/RNF, casos límite y alcance). La
+  constitución no se modifica: la excepción del backup local está en RNF-6.
+- Pendiente: T34–T39 son validación manual en el servidor (Docker, 7-Zip, USB y
+  SMTP reales; RNF-11) y están documentadas en
+  `docs/operacion/pendientes-validacion.md`. T1 a T33 cerradas
+  (estructura, documentación, puente de tests, lógica pura, backup completo con
+  dump, cifrado, USB, retención, estado y lock, restore verificado, chequeo de
+  salud, alertas por correo, resumen diario, tareas programadas y versión
+  parametrizada, validación/despliegue del update con rollback y registro de
+  versiones; 143 tests en verde).
+- CI (T33, RNF-12): el job `desktop` de `ci.yml` ejecuta
+  `node --test "tests/**/*.test.mjs" "tests/**/*.test.js"` con
+  `working-directory: ops`. No hay job nuevo ni setup extra: `ubuntu-latest`
+  trae `pwsh` y el harness lo usa. Los globs cubren también los `docs-*.test.js`
+  y `structure.test.js`, que el patrón solo-`.mjs` dejaba fuera (109 vs 143).
+  Un test fallido hace que el paso y el job terminen en rojo.
+- `ops/log-rotate.ps1` (T32, RF-23/24): a las 00:15 archiva el día anterior de
+  `api`, `db`, `redis` y `web` con `docker compose logs --no-color --since 24h`,
+  comprime en memoria con `System.IO.Compression.GZipStream` (UTF-8, sin depender
+  de `gzip`) y escribe `logs/servicios/AAAA-MM-DD-<servicio>.log.gz` de forma
+  atómica. Si el archivo ya existe no lo re-comprime. `Get-LogArchivePlan` calcula
+  el plan y borra los archivados de más de 90 días sin tocar el día en curso.
+  `ops.log` solo registra nombres/tamaños, nunca contenido ni credenciales.
+- `docker-compose.yml` (T31, RF-23): `api`, `db`, `redis` y `web` usan
+  `logging: json-file` con `max-size: "10m"` y `max-file: "3"`; el log vivo
+  queda acotado a 30 MB por servicio y `ops/log-rotate.ps1` (T32) hará el
+  archivo diario a host con retención de 90 días. El YAML se validó con el
+  parser de Python; `docker compose config` queda para la VM/CI.
+- `ops/update.ps1` (T30, RF-22): tras cada intento de despliegue agrega una fila
+  a `docs/operacion/registro-versiones.md` con fecha, anterior, nueva, resultado
+  (`OK`/`ROLLBACK`/`FALLIDO`), hora de cierre, responsable y notas. La lógica pura
+  `Add-VersionLogRow` conserva cabecera/reglas, inserta al final de la tabla y
+  escapa `|` y saltos de línea. Las notas nunca incluyen claves ni secretos.
+- `ops/update.ps1` (T29, RF-19/20/21): tras `up` espera health 5 min y ejecuta
+  smoke real contra `smoke.baseUrl`: `POST /api/login` (`OPS_SMOKE_USER` +
+  `OPS_SMOKE_PASSWORD`, usuario también en `operacion.json`) y `GET /api/consultas`
+  con `Bearer`. Si health o smoke falla, vuelve a la etiqueta anterior con su
+  propia espera; `Get-UpdateOutcome` decide `OK`/`ROLLBACK`/`FALLIDO`; si el
+  rollback tampoco llega a UP, envía alerta SMTP (`alertTo`), registra `FALLIDO`
+  y deriva al restore del runbook. La versión nueva solo se escribe en `.env`
+  cuando el smoke pasa. Faltar credenciales de smoke aborta antes del backup.
+- `ops/update.ps1` (T28, RF-17/18): exige `-Version` y `-Responsable`, compara
+  contra la desplegada (`estado-deploy.json`, si no `APP_VERSION` del `.env`),
+  rechaza formato inválido y downgrade, hace no-op con la misma versión y aborta
+  si falta `vollmed/api:<v>` o `vollmed/web:<v>` (docker image inspect) antes del
+  backup. Tras validar: lock compartido, backup `pre-update` con `-LockHeld`,
+  `compose up -d --no-build` con `APP_VERSION`, health en 5 min y persistencia
+  de la etiqueta. Rollback/smoke llegan en T29.
+- Lógica pura del update en `version-logic.psm1`: `Get-UpdateDecision`
+  (`actualizar`/`noop`/`abortar`) y `Set-DotEnvValue` (reemplaza solo la clave,
+  conserva el resto y los saltos de línea).
+- `APP_VERSION` (T27, RF-17..19): `docker-compose.yml` usa
+  `vollmed/api:${APP_VERSION:?falta APP_VERSION}` y lo mismo para `web`; sin la
+  variable Compose aborta. `.env.example` documenta `APP_VERSION=0.4.0` como
+  valor de ejemplo (la versión real la decide el usuario). `ci.yml` y
+  `docker-qa.yml` fijan `APP_VERSION=0.4.0` en su `.env` efímero para que
+  `docker compose config/build` y las etiquetas del QA sigan funcionando.
+- Versión 0.4.0: sincronizada en `api/pom.xml`, `desktop/package.json` y lock,
+  `ci.yml`, `docker-qa.yml` y `desktop/README.md`; el jar pasa a
+  `api-0.4.0.jar` (`desktop/scripts/prepare.js` y `desktop/lib/config.js`). Los
+  tests de `api/test` que fijaban 0.3.0 se actualizaron y ahora el compose se
+  valida contra `${APP_VERSION}` (antes estaban en rojo por T27).
+- `ops/install-tasks.ps1` (T26, RF-1/10/14/23): registra con `schtasks /Create
+  /F` las tareas `ClinicaMedica\Backup` (diaria, `schedule.backupTime`),
+  `Health` (cada 5 min desde 00:02), `LogRotation` (diaria 00:15) y `Summary`
+  (diaria, `schedule.summaryTime`) como `SYSTEM` con privilegios altos.
+  `Get-OpsTaskPlan` y `Get-SchTasksCommandLine` en `common.psm1`; `/F` hace la
+  instalación idempotente. Health arranca a las 00:02 para no coincidir con el
+  resumen de las 08:00. Si `log-rotate.ps1` aún no existe avisa y registra igual.
+- `ops/health-check.ps1` (T25, RF-14/16): resumen diario a la hora
+  `schedule.summaryTime` (08:00 por defecto) con salud, último backup
+  (`estado-backup.json`, resultado y frescura de 24 h), disco, respuestas 5xx
+  del día desde `compose logs api` y correos `PENDIENTE` de `envios_email` por
+  SQL; si la base no responde informa "no disponible" y envía el resto.
+  `ultimoResumen` en `estado-salud.json` evita duplicados y permite reintentar
+  si falla el envío. El resumen va a `mail.to` y las alertas a `mail.alertTo`,
+  con SMTP de `operacion.json` y contraseña solo en `OPS_SMTP_PASSWORD`.
+- `ops/health-check.ps1` (T24, RF-11..13/15): estado atómico en
+  `ops/estado-salud.json` con `Get-NextAlertState` (3 fallos, un correo por
+  ciclo, reenvío cada 6 h, recuperación) y correo SMTP con `operacion.json` +
+  `OPS_SMTP_PASSWORD`. Si el envío falla se registra y se conserva el estado
+  anterior para reintentar en el próximo ciclo; el exit sigue dependiendo solo
+  de la salud.
+- `ops/health-check.ps1` (T23, RF-10): health dentro de la red con
+  `compose exec -T api wget`, disco del host de `backupDir` al 15 % y estado de
+  `db`/`api`/`web` con `compose ps --format json`; sin lock, sale 0 si todo está
+  bien y 1 registrando los componentes afectados. `ConvertFrom-ContainerHealth`
+  traduce el código de salida de wget (0 = 2xx) para no marcar UNKNOWN.
+- `ops/restore.ps1` (T22): lock compartido con backup/update; verifica `7z t` y
+  el SHA-256 del `db.sql` extraído contra `db.sql.sha256`; si hay tablas con
+  datos exige `-Confirm` y crea backup `pre-restore`; detiene `api`/`web`
+  dejando `db`, importa solo la base por stdin con `MYSQL_PWD`, arranca con
+  `up -d --no-build`, espera health 5 min y valida login `/api/login` con
+  `OPS_SMOKE_USER`/`OPS_SMOKE_PASSWORD`. No toca `.env` ni
+  `docker-compose.yml`. `backup.ps1` acepta `-LockHeld` para ese backup previo.
+- `ops/backup.ps1` (T21): lock `ops/.lock` con vencimiento de 2 h liberado en
+  `finally`; `ops/estado-backup.json` con último intento/éxito y resultado;
+  retención 7/4/12 en local y USB, borrando el `.7z` pareja y los inválidos solo
+  tras 24 h. Los módulos importan `common.psm1` **sin `-Force`** para no borrar
+  sus exports globales al cargar `backup-logic`.
+- `ops/lib/`: `common.psm1` (lock/JSON), `backup-logic.psm1` (nombre,
+  validación, retención 7/4/12, frescura), `health-logic.psm1` (disco, health,
+  alertas, resumen), `logs-logic.psm1` (rotación) y `version-logic.psm1`
+  (semver y rollback). Tests con `node --test` vía `ops/tests/harness.mjs`
+  (usa `pwsh` o, si falta, `powershell`).
+- `ops/operacion.example.json` sin secretos ni umbrales y `ops/README.md` con
+  requisitos, variables `OPS_*` y ejecución manual.
+
 ## Reglas de trabajo
 - **El usuario da siempre la orden explícita de crear `plan.md` y `tasks.md`**: ninguno de
   los dos se escribe por iniciativa propia al cerrar una spec; los pide él, igual que el

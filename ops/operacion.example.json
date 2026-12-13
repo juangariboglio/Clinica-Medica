@@ -1,0 +1,27 @@
+{
+  "environment": "produccion",
+  "paths": {
+    "projectRoot": ".",
+    "composeFile": "docker-compose.yml",
+    "envFile": ".env",
+    "backupDir": "backups",
+    "logsDir": "logs",
+    "usbBackupDir": "E:/backups"
+  },
+  "schedule": {
+    "backupTime": "20:00",
+    "summaryTime": "08:00"
+  },
+  "mail": {
+    "smtpHost": "smtp.example.com",
+    "smtpPort": 587,
+    "useStartTls": true,
+    "from": "operacion@example.com",
+    "to": ["soporte@example.com"],
+    "alertTo": ["guardia@example.com"]
+  },
+  "smoke": {
+    "usuario": "recepcion.e2e",
+    "baseUrl": "http://127.0.0.1:8080"
+  }
+}

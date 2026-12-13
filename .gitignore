@@ -10,3 +10,10 @@
 
 # Logs de build y de ejecucion.
 *.log
+
+# Operacion (spec 005): configuracion local, estado y artefactos nunca se versionan.
+/ops/operacion.json
+/ops/estado*.json
+/ops/.lock
+/backups/
+/logs/

@@ -330,11 +330,11 @@ describe('T20 - job docker y proteccion de main', () => {
     assert.doesNotMatch(cuerpo, /secrets\./, 'un fork debe poder correrlo sin secretos');
   });
 
-  it('etiqueta las imagenes 0.3.0 y estable despues de construir', () => {
+  it('etiqueta las imagenes 0.4.0 y estable despues de construir', () => {
     const cuerpo = cuerpoDelJob('docker');
     const construir = cuerpo.indexOf('docker compose build');
-    const etiquetaApi = cuerpo.indexOf('docker tag vollmed/api:0.3.0 vollmed/api:estable');
-    const etiquetaWeb = cuerpo.indexOf('docker tag vollmed/web:0.3.0 vollmed/web:estable');
+    const etiquetaApi = cuerpo.indexOf('docker tag vollmed/api:0.4.0 vollmed/api:estable');
+    const etiquetaWeb = cuerpo.indexOf('docker tag vollmed/web:0.4.0 vollmed/web:estable');
     assert.notStrictEqual(construir, -1, 'debe construir');
     assert.notStrictEqual(etiquetaApi, -1, 'debe etiquetar api como estable');
     assert.notStrictEqual(etiquetaWeb, -1, 'debe etiquetar web como estable');

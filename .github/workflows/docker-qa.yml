@@ -35,6 +35,7 @@ jobs:
       VOLLMED_DB_PASSWORD: qa-user
       VOLLMED_JWT_SECRET: qa-secret-ficticio-solo-para-docker-qa
       REDIS_PASSWORD: qa-redis
+      APP_VERSION: 0.4.0
       TZ: UTC
       SEED_LOGIN: demo
       CLAVE_DEMO: ClaveDemo123
@@ -55,6 +56,7 @@ jobs:
           VOLLMED_DB_PASSWORD=${VOLLMED_DB_PASSWORD}
           VOLLMED_JWT_SECRET=${VOLLMED_JWT_SECRET}
           REDIS_PASSWORD=${REDIS_PASSWORD}
+          APP_VERSION=${APP_VERSION}
           WEB_PORT=${WEB_PORT}
           API_PORT=${API_PORT}
           DB_PORT=${DB_PORT}
@@ -218,13 +220,13 @@ jobs:
           if [ -z "$(git ls-files -- .env)" ]; then ok ".env no versionado"; else ko ".env versionado"; fi
 
           seccion "9. Etiquetas"
-          docker tag vollmed/api:0.3.0 vollmed/api:estable
-          docker tag vollmed/web:0.3.0 vollmed/web:estable
+          docker tag vollmed/api:0.4.0 vollmed/api:estable
+          docker tag vollmed/web:0.4.0 vollmed/web:estable
           TAGS=$(docker image ls --format '{{.Repository}}:{{.Tag}}' | grep '^vollmed/' | sort || true)
           echo '```text' >> "$INFORME"
           echo "$TAGS" >> "$INFORME"
           echo '```' >> "$INFORME"
-          for etiqueta in vollmed/api:0.3.0 vollmed/api:estable vollmed/web:0.3.0 vollmed/web:estable; do
+          for etiqueta in vollmed/api:0.4.0 vollmed/api:estable vollmed/web:0.4.0 vollmed/web:estable; do
             if echo "$TAGS" | grep -qx "$etiqueta"; then ok "imagen $etiqueta"; else ko "falta la imagen $etiqueta"; fi
           done
           if echo "$TAGS" | grep -q ':latest$'; then ko "hay una etiqueta latest"; else ok "sin etiquetas latest"; fi
