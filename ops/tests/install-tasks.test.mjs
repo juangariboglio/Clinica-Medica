@@ -27,6 +27,7 @@ test('el plan registra backup, health, rotacion y resumen', async () => {
   );
 
   const porNombre = Object.fromEntries(plan.map((t) => [t.nombre, t]));
+  assert.equal(porNombre['ClinicaMedica\\Backup'].script, 'C:\\Clinica\\ops\\backup.ps1');
   assert.match(porNombre['ClinicaMedica\\Backup'].script, /backup\.ps1$/);
   assert.equal(porNombre['ClinicaMedica\\Backup'].frecuencia, 'daily');
   assert.equal(porNombre['ClinicaMedica\\Backup'].hora, '20:00');
@@ -64,7 +65,10 @@ test('cada tarea se crea con /Create /F y ejecuta PowerShell sobre el script', a
     assert.match(linea, /\/TN "ClinicaMedica\\/);
     assert.match(linea, /\/TR "powershell\.exe .*-File \\".+\.ps1\\""/);
     assert.match(linea, /\/RU SYSTEM \/RL HIGHEST$/);
-    assert.match(linea, new RegExp(`/TN "${plan[i].nombre.replace('\\', '\\\\')}"`));
+    assert.ok(
+      linea.includes(`/TN "${plan[i].nombre}"`),
+      `la tarea ${plan[i].nombre} debe coincidir con su /TN`
+    );
   }
 
   const backup = lineas.find((l) => l.includes('Backup'));
