@@ -99,33 +99,40 @@ function Get-OpsTaskPlan {
     $backup = Resolve-TaskTime $BackupTime '20:00'
     $summary = Resolve-TaskTime $SummaryTime '08:00'
 
+    # Las rutas de schtasks son de Windows; se arman con backslash y no con
+    # Join-Path, que en Linux intentaria resolver la unidad "C:".
+    $base = $OpsRoot.TrimEnd('\', '/')
+    $rutaBackup = "$base\backup.ps1"
+    $rutaHealth = "$base\health-check.ps1"
+    $rutaLogs = "$base\log-rotate.ps1"
+
     # Health arranca a las 00:02 para no coincidir con el resumen a las 08:00.
     # LogRotation cierra el dia anterior a las 00:15.
     return @(
         [pscustomobject]@{
             nombre           = 'ClinicaMedica\Backup'
-            script           = (Join-Path $OpsRoot 'backup.ps1')
+            script           = $rutaBackup
             frecuencia       = 'daily'
             hora             = $backup
             intervaloMinutos = 0
         },
         [pscustomobject]@{
             nombre           = 'ClinicaMedica\Health'
-            script           = (Join-Path $OpsRoot 'health-check.ps1')
+            script           = $rutaHealth
             frecuencia       = 'minute'
             hora             = '00:02'
             intervaloMinutos = 5
         },
         [pscustomobject]@{
             nombre           = 'ClinicaMedica\LogRotation'
-            script           = (Join-Path $OpsRoot 'log-rotate.ps1')
+            script           = $rutaLogs
             frecuencia       = 'daily'
             hora             = '00:15'
             intervaloMinutos = 0
         },
         [pscustomobject]@{
             nombre           = 'ClinicaMedica\Summary'
-            script           = (Join-Path $OpsRoot 'health-check.ps1')
+            script           = $rutaHealth
             frecuencia       = 'daily'
             hora             = $summary
             intervaloMinutos = 0
