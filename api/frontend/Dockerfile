@@ -3,7 +3,7 @@
 # privilegios la sirve en 8080. Contexto: api/frontend/ (ver .dockerignore).
 
 # ---- Etapa de compilacion -------------------------------------------------
-FROM node:22-alpine AS build
+FROM node:25-alpine AS build
 WORKDIR /app
 
 # Manifiestos primero para aprovechar la cache de npm.
