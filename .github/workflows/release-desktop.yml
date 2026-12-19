@@ -97,7 +97,7 @@ jobs:
 
       - name: Publicar en la Release (solo tags)
         if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: desktop/release/*.zip
           generate_release_notes: true
