@@ -16,7 +16,7 @@ COPY src ./src
 RUN mvn -B -DskipTests package
 
 # ---- Etapa de ejecucion ---------------------------------------------------
-FROM eclipse-temurin:17-jre-alpine AS runtime
+FROM eclipse-temurin:25-jre-alpine AS runtime
 
 # Puerto publicado por la imagen. En runtime Spring escucha en SERVER_PORT.
 ARG API_PORT=8080
